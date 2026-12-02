@@ -25,5 +25,14 @@
 </head>
 <body>
   <iframe id="cronoSysApp" src="index.html" title="Crono-SYS"></iframe>
+  <script>
+    const appFrame = document.getElementById('cronoSysApp');
+    appFrame.addEventListener('load', () => {
+      const appDocument = appFrame.contentDocument;
+      if (!appDocument) return;
+      appDocument.getElementById('btnNavDownload')?.remove();
+      appDocument.getElementById('viewDownload')?.remove();
+    });
+  </script>
 </body>
 </html>
