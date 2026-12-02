@@ -105,12 +105,13 @@ const SupabaseService = {
     const currentUrl = new URL(
       window.self !== window.top ? window.top.location.href : window.location.href
     );
-    if (!currentUrl.pathname.endsWith('/pwa-app.html')) {
-      const appDirectory = currentUrl.pathname.endsWith('/')
+    const pwaPath = currentUrl.pathname.match(/^(.*\/)pwa-app(?:\.html)?\/?$/);
+    const appDirectory = pwaPath
+      ? pwaPath[1]
+      : currentUrl.pathname.endsWith('/')
         ? currentUrl.pathname
         : currentUrl.pathname.slice(0, currentUrl.pathname.lastIndexOf('/') + 1);
-      currentUrl.pathname = `${appDirectory}pwa-app.html`;
-    }
+    currentUrl.pathname = `${appDirectory}pwa-app`;
     currentUrl.search = '';
     currentUrl.hash = '';
     return currentUrl.toString();
