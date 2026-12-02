@@ -2686,3 +2686,8 @@ body.is-mobile-device .modal-body {
     animation: none;
   }
 }
+
+iframe[src*="jotform"] {
+  left: 1rem !important;
+  right: auto !important;
+}
