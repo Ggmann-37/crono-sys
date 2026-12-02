@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Crono-SYS sin el botón de descarga APK.">
+  <title>Crono-SYS</title>
+  <style>
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <iframe id="appWithoutApk" src="index.html" title="Crono-SYS sin botón de APK"></iframe>
+  <script>
+    document.getElementById('appWithoutApk').addEventListener('load', (event) => {
+      const apkButton = event.currentTarget.contentDocument.getElementById('btnFloatingDownloadApk');
+      if (apkButton) apkButton.remove();
+    });
+  </script>
+</body>
+</html>
