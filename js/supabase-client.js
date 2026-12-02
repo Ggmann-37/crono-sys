@@ -102,13 +102,18 @@ const SupabaseService = {
   },
 
   getOAuthRedirectUrl() {
-    if (window.self !== window.top) {
-      const topUrl = new URL(window.top.location.href);
-      if (topUrl.pathname.endsWith('/pwa-app.html')) {
-        return `${topUrl.origin}${topUrl.pathname}`;
-      }
+    const currentUrl = new URL(
+      window.self !== window.top ? window.top.location.href : window.location.href
+    );
+    if (!currentUrl.pathname.endsWith('/pwa-app.html')) {
+      const appDirectory = currentUrl.pathname.endsWith('/')
+        ? currentUrl.pathname
+        : currentUrl.pathname.slice(0, currentUrl.pathname.lastIndexOf('/') + 1);
+      currentUrl.pathname = `${appDirectory}pwa-app.html`;
     }
-    return `${window.location.origin}${window.location.pathname}`;
+    currentUrl.search = '';
+    currentUrl.hash = '';
+    return currentUrl.toString();
   },
 
   redirectToOAuth(data) {
