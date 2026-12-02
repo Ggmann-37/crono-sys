@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Crono-SYS sin el botón de descarga APK.">
+  <meta name="description" content="Planificador inteligente de horarios y análisis de archivos Excel.">
   <title>Crono-SYS</title>
   <style>
     html,
@@ -24,12 +24,6 @@
   </style>
 </head>
 <body>
-  <iframe id="appWithoutApk" src="index.html" title="Crono-SYS sin botón de APK"></iframe>
-  <script>
-    document.getElementById('appWithoutApk').addEventListener('load', (event) => {
-      const apkButton = event.currentTarget.contentDocument.getElementById('btnFloatingDownloadApk');
-      if (apkButton) apkButton.remove();
-    });
-  </script>
+  <iframe id="cronoSysApp" src="index.html" title="Crono-SYS"></iframe>
 </body>
 </html>

@@ -2308,90 +2308,381 @@ body.is-mobile-device .modal-body {
 
 
 /* ==============================================================
-   BOTÓN FLOTANTE ESTILIZADO DE DESCARGA APK (ESTILO CAPTURA 2)
+   PÁGINA DE DESCARGAS
    ============================================================== */
-.floating-apk-badge {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  z-index: 999;
+.download-page {
+  min-height: 100vh;
+  padding: 0 2rem 4rem;
+  overflow: hidden;
+  background: #ffffff;
+  color: #202124;
+  text-align: center;
+}
+
+.download-header {
+  min-height: 68px;
+  max-width: 1440px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.download-back-link {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 18px 8px 12px;
-  background: #ffffff;
-  border: 2px solid #0f172a;
-  border-radius: 12px;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.18), 0 4px 10px -2px rgba(15, 23, 42, 0.1);
+  gap: 0.5rem;
+  color: #334155;
+  font-size: 0.92rem;
+  font-weight: 600;
   text-decoration: none;
-  color: #0f172a;
-  cursor: pointer;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  backdrop-filter: blur(10px);
 }
 
-.floating-apk-badge:hover {
-  transform: translateY(-3px) scale(1.02);
-  box-shadow: 0 16px 32px -4px rgba(15, 23, 42, 0.25), 0 6px 14px -2px rgba(15, 23, 42, 0.12);
-  border-color: var(--primary-600);
+.download-back-link:hover {
+  color: var(--primary-700);
 }
 
-.floating-apk-badge:active {
-  transform: translateY(0) scale(0.98);
-}
-
-.floating-apk-icon {
-  width: 34px;
-  height: 34px;
-  background: #0f172a;
-  color: #ffffff;
-  border-radius: 8px;
-  display: flex;
+.download-animation-toggle {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: background-color 0.2s ease;
+  gap: 0.55rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  padding: 0.6rem 1rem;
+  background: #eef4ff;
+  color: #1e293b;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
 }
 
-.floating-apk-badge:hover .floating-apk-icon {
-  background: var(--primary-600);
+.download-animation-toggle:hover {
+  background: #dbeafe;
 }
 
-.floating-apk-content {
+.download-main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding-top: 0.75rem;
   display: flex;
   flex-direction: column;
-  line-height: 1.1;
-  text-align: left;
+  align-items: center;
 }
 
-.floating-apk-subtitle {
-  font-size: 0.72rem;
-  font-weight: 700;
+.download-logo {
+  width: 76px;
+  height: 76px;
+  margin-bottom: 0.65rem;
+  object-fit: contain;
+}
+
+.download-eyebrow {
+  margin-bottom: 0.35rem;
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+}
+
+.download-headline {
+  max-width: 800px;
+  font-size: clamp(2.4rem, 6vw, 4.25rem);
+  font-weight: 760;
+  line-height: 1.06;
+  letter-spacing: -0.055em;
+}
+
+.download-headline-highlight {
+  color: #087c48;
+}
+
+.download-description {
+  max-width: 560px;
+  margin: 1rem auto 0;
   color: #475569;
+  font-size: 1.08rem;
+  line-height: 1.6;
 }
 
-.floating-apk-title {
-  font-size: 1.15rem;
-  font-weight: 850;
-  color: #0f172a;
-  letter-spacing: -0.02em;
+.download-artwork {
+  position: relative;
+  width: min(100%, 530px);
+  height: 230px;
+  margin: 1.35rem 0 1.15rem;
+  display: grid;
+  place-items: center;
+  perspective: 900px;
 }
 
-/* En pantallas pequeñas/móviles */
+.download-artwork-glow {
+  position: absolute;
+  width: 330px;
+  height: 180px;
+  border-radius: 50%;
+  background: #ccebd8;
+  filter: blur(42px);
+  opacity: 0.75;
+  animation: downloadGlow 4s ease-in-out infinite;
+}
+
+.download-calendar-card {
+  position: relative;
+  width: min(100%, 390px);
+  padding: 1rem 1.15rem 1.2rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 22px 55px rgba(15, 23, 42, 0.15);
+  text-align: left;
+  animation: downloadFloat 4s ease-in-out infinite;
+}
+
+.download-calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+  color: #1e293b;
+  font-size: 0.95rem;
+  font-weight: 750;
+}
+
+.download-calendar-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.download-calendar-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #cbd5e1;
+}
+
+.download-calendar-body {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  align-items: center;
+  gap: 0.45rem 0.7rem;
+}
+
+.download-calendar-time {
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.download-calendar-event {
+  min-height: 34px;
+  padding: 0.45rem 0.7rem;
+  border-left: 3px solid;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  animation: downloadEventPulse 4s ease-in-out infinite;
+}
+
+.download-event-work {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1e40af;
+  animation-delay: 0.2s;
+}
+
+.download-event-study {
+  border-color: #0284c7;
+  background: #e0f2fe;
+  color: #075985;
+  animation-delay: 0.7s;
+}
+
+.download-event-break {
+  border-color: #10b981;
+  background: #ecfdf5;
+  color: #047857;
+  animation-delay: 1.2s;
+}
+
+.download-floating-note {
+  position: absolute;
+  right: 2px;
+  bottom: 12px;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid #d1fae5;
+  border-radius: var(--radius-full);
+  background: #f0fdf4;
+  color: #15803d;
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+  animation: downloadNoteFloat 3s ease-in-out infinite;
+}
+
+.download-page.is-animation-paused .download-artwork-glow,
+.download-page.is-animation-paused .download-calendar-card,
+.download-page.is-animation-paused .download-calendar-event,
+.download-page.is-animation-paused .download-floating-note {
+  animation-play-state: paused;
+}
+
+.download-options {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.download-primary-button {
+  min-height: 64px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  padding: 0.9rem 2rem;
+  border-radius: var(--radius-full);
+  background: #1a73e8;
+  color: #ffffff;
+  font-size: 1.18rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 5px 14px rgba(26, 115, 232, 0.2);
+}
+
+.download-primary-button:hover {
+  transform: translateY(-2px);
+  background: #155fc0;
+  box-shadow: 0 9px 20px rgba(26, 115, 232, 0.25);
+}
+
+.download-platform-note {
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.download-android-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.55rem;
+  padding: 0.7rem 1.1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  color: #1e293b;
+  font-size: 0.92rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.download-android-button:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+@keyframes downloadFloat {
+  0%, 100% { transform: translateY(0) rotateX(2deg); }
+  50% { transform: translateY(-12px) rotateX(0); }
+}
+
+@keyframes downloadGlow {
+  0%, 100% { transform: scale(0.92); opacity: 0.58; }
+  50% { transform: scale(1.08); opacity: 0.9; }
+}
+
+@keyframes downloadEventPulse {
+  0%, 14%, 100% { filter: brightness(1); }
+  7% { filter: brightness(0.94); }
+}
+
+@keyframes downloadNoteFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
 @media (max-width: 640px) {
-  .floating-apk-badge {
-    bottom: 16px;
-    right: 16px;
-    padding: 6px 14px 6px 10px;
-    border-radius: 10px;
+  .landing-nav-container {
+    padding: 0.7rem 1rem;
+    flex-wrap: wrap;
+    gap: 0.65rem;
   }
-  .floating-apk-icon {
-    width: 30px;
-    height: 30px;
+
+  .landing-nav-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 0.4rem;
   }
-  .floating-apk-title {
-    font-size: 1rem;
+
+  .landing-nav-actions .btn {
+    padding: 0.45rem 0.65rem;
+    font-size: 0.76rem;
+  }
+
+  .download-page {
+    padding: 0 1rem 2.5rem;
+  }
+
+  .download-header {
+    min-height: 60px;
+  }
+
+  .download-back-link {
+    font-size: 0.82rem;
+  }
+
+  .download-animation-toggle {
+    gap: 0.4rem;
+    padding: 0.55rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .download-logo {
+    width: 64px;
+    height: 64px;
+  }
+
+  .download-headline {
+    font-size: clamp(2.15rem, 10vw, 3rem);
+  }
+
+  .download-description {
+    font-size: 0.98rem;
+  }
+
+  .download-artwork {
+    height: 205px;
+    margin: 1rem 0;
+  }
+
+  .download-calendar-card {
+    width: calc(100% - 1rem);
+    padding: 0.85rem;
+  }
+
+  .download-floating-note {
+    right: 0;
+    bottom: 2px;
+    font-size: 0.7rem;
+  }
+
+  .download-primary-button {
+    min-height: 58px;
+    padding: 0.8rem 1.35rem;
+    font-size: 1.02rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .download-animation-toggle {
+    display: none;
+  }
+
+  .download-artwork-glow,
+  .download-calendar-card,
+  .download-calendar-event,
+  .download-floating-note {
+    animation: none;
   }
 }

@@ -1,5 +1,9 @@
 # crono-sys
 
+## Descargas de escritorio
+
+La página de descargas ofrece Crono-SYS para Windows y Android. Para publicar el instalador de Windows, sube el archivo `Crono-SYS.msi` a la raíz del repositorio; el botón de Windows descarga ese archivo. La descarga de Android utiliza `assets/android/Crono-SYS.apk`.
+
 ## Protección de autenticación con Cloudflare Turnstile
 
 El formulario de inicio de sesión y registro usa el widget visible **Managed** de Cloudflare Turnstile. Solo aparece en esas dos vistas de autenticación; la página principal y la vista previa no lo muestran. La site key pública está en `js/app.js`; el token generado por el widget se envía a Supabase mediante `captchaToken` y Supabase valida el token usando la clave secreta configurada en **Authentication → Attack Protection → CAPTCHA protection**.

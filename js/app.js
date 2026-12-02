@@ -104,10 +104,12 @@ const App = {
     }
 
     const viewLanding = document.getElementById('viewLanding');
+    const viewDownload = document.getElementById('viewDownload');
     const viewAuth = document.getElementById('viewAuth');
     const viewApp = document.getElementById('viewApp');
 
     if (viewLanding) viewLanding.classList.add('view-hidden');
+    if (viewDownload) viewDownload.classList.add('view-hidden');
     if (viewAuth) viewAuth.classList.add('view-hidden');
     if (viewApp) viewApp.classList.add('view-hidden');
 
@@ -115,6 +117,9 @@ const App = {
 
     if (viewName === 'landing') {
       if (viewLanding) viewLanding.classList.remove('view-hidden');
+      window.scrollTo(0, 0);
+    } else if (viewName === 'download') {
+      if (viewDownload) viewDownload.classList.remove('view-hidden');
       window.scrollTo(0, 0);
     } else if (viewName === 'auth') {
       if (viewAuth) viewAuth.classList.remove('view-hidden');
@@ -256,6 +261,31 @@ const App = {
     const btnNavLogin = document.getElementById('btnNavLogin');
     if (btnHeroLogin) btnHeroLogin.addEventListener('click', () => this.showView('auth', { mode: 'login' }));
     if (btnNavLogin) btnNavLogin.addEventListener('click', () => this.showView('auth', { mode: 'login' }));
+
+    const btnNavDownload = document.getElementById('btnNavDownload');
+    if (btnNavDownload) btnNavDownload.addEventListener('click', () => this.showView('download'));
+
+    const btnBackToLanding = document.getElementById('btnBackToLanding');
+    if (btnBackToLanding) {
+      btnBackToLanding.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.showView('landing');
+      });
+    }
+
+    const downloadAnimationToggle = document.getElementById('btnToggleDownloadAnimation');
+    if (downloadAnimationToggle) {
+      downloadAnimationToggle.addEventListener('click', () => {
+        const downloadPage = document.getElementById('viewDownload');
+        if (!downloadPage) return;
+        const isPaused = downloadPage.classList.toggle('is-animation-paused');
+        downloadAnimationToggle.setAttribute('aria-pressed', String(isPaused));
+        const toggleIcon = document.getElementById('downloadAnimationToggleIcon');
+        const toggleText = document.getElementById('downloadAnimationToggleText');
+        if (toggleIcon) toggleIcon.textContent = isPaused ? '▶' : 'Ⅱ';
+        if (toggleText) toggleText.textContent = isPaused ? 'Reanudar animación' : 'Pausar animación';
+      });
+    }
 
     const btnHeroSignup = document.getElementById('btnHeroSignup');
     const btnNavSignup = document.getElementById('btnNavSignup');
