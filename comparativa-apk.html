@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Compara Crono-SYS con y sin el botón de descarga APK.">
+  <title>Crono-SYS | Comparativa APK</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: #0f172a;
+      background: #f1f5f9;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      min-height: 56px;
+      padding: 0 20px;
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .page-header h1 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .comparison {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      height: calc(100vh - 56px);
+      height: calc(100dvh - 56px);
+      padding: 12px;
+    }
+
+    .version-panel {
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+      flex-direction: column;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+    }
+
+    .version-heading {
+      display: flex;
+      min-height: 48px;
+      align-items: center;
+      padding: 0 16px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .version-heading h2 {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 650;
+    }
+
+    .version-panel iframe {
+      width: 100%;
+      min-height: 0;
+      flex: 1;
+      border: 0;
+      background: #fff;
+    }
+
+    @media (max-width: 700px) {
+      .comparison {
+        height: auto;
+        grid-template-columns: 1fr;
+      }
+
+      .version-panel {
+        min-height: 80vh;
+        min-height: 80dvh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <h1>Crono-SYS · Comparativa</h1>
+  </header>
+  <main class="comparison">
+    <section class="version-panel" aria-labelledby="without-apk-title">
+      <div class="version-heading">
+        <h2 id="without-apk-title">Sin botón de APK</h2>
+      </div>
+      <iframe id="versionWithoutApk" src="index.html" title="Crono-SYS sin botón de APK"></iframe>
+    </section>
+    <section class="version-panel" aria-labelledby="with-apk-title">
+      <div class="version-heading">
+        <h2 id="with-apk-title">Con botón de APK</h2>
+      </div>
+      <iframe src="index.html" title="Crono-SYS con botón de APK"></iframe>
+    </section>
+  </main>
+  <script>
+    document.getElementById('versionWithoutApk').addEventListener('load', (event) => {
+      const apkButton = event.currentTarget.contentDocument.getElementById('btnFloatingDownloadApk');
+      if (apkButton) apkButton.remove();
+    });
+  </script>
+</body>
+</html>
