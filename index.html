@@ -80,6 +80,7 @@
         </a>
 
         <div class="landing-nav-actions">
+          <button class="btn btn-secondary" id="btnNavDownload" type="button">Descargar</button>
           <button class="btn btn-secondary" id="btnNavLogin">Iniciar sesión</button>
           <button class="btn btn-primary" id="btnNavSignup">Empezar gratis</button>
         </div>
@@ -204,6 +205,73 @@
 
     </header>
 
+  </div>
+
+  <!-- ==============================================================
+       PÁGINA DE DESCARGAS
+       ============================================================== -->
+  <div id="viewDownload" class="view-section download-page view-hidden">
+    <header class="download-header">
+      <a href="#" class="download-back-link" id="btnBackToLanding">
+        <span aria-hidden="true">&larr;</span> Volver a Crono-SYS
+      </a>
+      <button class="download-animation-toggle" id="btnToggleDownloadAnimation" type="button" aria-pressed="false">
+        <span id="downloadAnimationToggleIcon" aria-hidden="true">Ⅱ</span>
+        <span id="downloadAnimationToggleText">Pausar animación</span>
+      </button>
+    </header>
+
+    <main class="download-main">
+      <img class="download-logo" src="assets/logo.svg" alt="" aria-hidden="true">
+      <p class="download-eyebrow">Crono-SYS para escritorio</p>
+      <h1 class="download-headline">
+        Tu semana,<br>
+        <span class="download-headline-highlight">perfectamente organizada.</span>
+      </h1>
+      <p class="download-description">
+        Planifica tus estudios, tareas y descansos desde tu ordenador con Crono-SYS.
+      </p>
+
+      <div class="download-artwork" aria-hidden="true">
+        <div class="download-artwork-glow"></div>
+        <div class="download-calendar-card">
+          <div class="download-calendar-heading">
+            <span>Mi semana</span>
+            <span class="download-calendar-dots"><i></i><i></i><i></i></span>
+          </div>
+          <div class="download-calendar-body">
+            <div class="download-calendar-time">09:00</div>
+            <div class="download-calendar-event download-event-work">Trabajo</div>
+            <div class="download-calendar-time">11:00</div>
+            <div class="download-calendar-event download-event-study">Estudio · Matemáticas</div>
+            <div class="download-calendar-time">12:00</div>
+            <div class="download-calendar-event download-event-break">Descanso · 15 min</div>
+          </div>
+        </div>
+        <div class="download-floating-note">✓ Horario organizado</div>
+      </div>
+
+      <div class="download-options">
+        <a class="download-primary-button" href="./Crono-SYS.msi" download="Crono-SYS.msi">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <path d="m7 10 5 5 5-5"></path>
+            <path d="M12 15V3"></path>
+          </svg>
+          Descargar para Windows
+        </a>
+        <span class="download-platform-note">Windows 10/11 · 64 bits · Archivo .msi</span>
+
+        <a class="download-android-button" href="assets/android/Crono-SYS.apk" download="Crono-SYS.apk">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <path d="m7 10 5 5 5-5"></path>
+            <path d="M12 15V3"></path>
+          </svg>
+          Descargar para Android (.apk)
+        </a>
+      </div>
+    </main>
   </div>
 
 
@@ -879,21 +947,6 @@
       </div>
     </div>
   </div>
-
-  <!-- BOTÓN FLOTANTE ESTILIZADO DE DESCARGA APK ANDROID (ESTILO CAPTURA 2) -->
-  <a href="assets/android/Crono-SYS.apk" download="Crono-SYS.apk" class="floating-apk-badge" id="btnFloatingDownloadApk" title="Descargar Crono-SYS para Android (.apk)">
-    <div class="floating-apk-icon">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-        <polyline points="7 10 12 15 17 10"></polyline>
-        <line x1="12" y1="15" x2="12" y2="3"></line>
-      </svg>
-    </div>
-    <div class="floating-apk-content">
-      <span class="floating-apk-subtitle">Get for FREE</span>
-      <span class="floating-apk-title">Download</span>
-    </div>
-  </a>
 
   <!-- CONTENEDOR DE TOASTS -->
   <div class="toast-container" id="toastContainer"></div>
