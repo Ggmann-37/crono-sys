@@ -25,6 +25,7 @@ const App = {
     token: null,
     readyPromise: null
   },
+  chatbotScript: null,
 
   /**
    * Inicialización de la aplicación
@@ -157,6 +158,26 @@ const App = {
 
       window.scrollTo(0, 0);
     }
+    this.updateChatbotVisibility();
+  },
+
+  updateChatbotVisibility() {
+    const shouldShowChatbot = Boolean(
+      SupabaseService.currentUser && this.state.currentView === 'app'
+    );
+    document.body.classList.toggle('chatbot-visible', shouldShowChatbot);
+
+    if (!shouldShowChatbot || this.chatbotScript) return;
+
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jotfor.ms/agent/embedjs/01a235eb268870008aaf7ef0f6208eb7dee4/embed.js';
+    script.async = true;
+    script.addEventListener('error', () => {
+      this.chatbotScript = null;
+      console.error('No se pudo cargar el chatbot de Jotform.');
+    });
+    this.chatbotScript = script;
+    document.body.appendChild(script);
   },
 
   /**
@@ -1357,6 +1378,8 @@ const App = {
       if (flyoutEmail) flyoutEmail.textContent = 'Sin sesión sincronizada';
       if (statSecurity && !this.state.isPreviewMode) statSecurity.textContent = 'No ha iniciado sesión';
     }
+
+    this.updateChatbotVisibility();
   },
 
   // ==========================================

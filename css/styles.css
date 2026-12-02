@@ -2687,7 +2687,11 @@ body.is-mobile-device .modal-body {
   }
 }
 
-iframe[src*="jotform"] {
+body:not(.chatbot-visible) iframe[src*="jotform"] {
+  display: none !important;
+}
+
+body.chatbot-visible iframe[src*="jotform"] {
   left: 1rem !important;
   right: auto !important;
 }
