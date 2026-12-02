@@ -101,22 +101,39 @@ const SupabaseService = {
     return data;
   },
 
+  getOAuthRedirectUrl() {
+    if (window.self !== window.top) {
+      const topUrl = new URL(window.top.location.href);
+      if (topUrl.pathname.endsWith('/pwa-app.html')) {
+        return `${topUrl.origin}${topUrl.pathname}`;
+      }
+    }
+    return `${window.location.origin}${window.location.pathname}`;
+  },
+
+  redirectToOAuth(data) {
+    if (!data.url) throw new Error('Supabase no devolvió la URL de autenticación');
+    const targetWindow = window.self !== window.top ? window.top : window;
+    targetWindow.location.href = data.url;
+  },
+
   /**
    * Inicio de sesión o registro mediante el proveedor Google
    */
   async signInWithGoogle() {
     if (!this.client) throw new Error('Cliente Supabase no disponible');
-    const redirectUrl = `${window.location.origin}${window.location.pathname}`;
-    const { error } = await this.client.auth.signInWithOAuth({
+    const { data, error } = await this.client.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: redirectUrl,
+        redirectTo: this.getOAuthRedirectUrl(),
+        skipBrowserRedirect: true,
         queryParams: {
           prompt: 'select_account'
         }
       }
     });
     if (error) throw error;
+    this.redirectToOAuth(data);
   },
 
   /**
@@ -124,14 +141,15 @@ const SupabaseService = {
    */
   async signInWithGitHub() {
     if (!this.client) throw new Error('Cliente Supabase no disponible');
-    const redirectUrl = `${window.location.origin}${window.location.pathname}`;
-    const { error } = await this.client.auth.signInWithOAuth({
+    const { data, error } = await this.client.auth.signInWithOAuth({
       provider: 'github',
       options: {
-        redirectTo: redirectUrl
+        redirectTo: this.getOAuthRedirectUrl(),
+        skipBrowserRedirect: true
       }
     });
     if (error) throw error;
+    this.redirectToOAuth(data);
   },
 
   /**

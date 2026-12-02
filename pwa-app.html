@@ -24,15 +24,30 @@
   </style>
 </head>
 <body>
-  <iframe id="cronoSysApp" src="index.html" title="Crono-SYS"></iframe>
+  <iframe id="cronoSysApp" title="Crono-SYS"></iframe>
   <script>
     const appFrame = document.getElementById('cronoSysApp');
+    const callbackParams = new URLSearchParams(window.location.search);
+    const callbackHash = new URLSearchParams(window.location.hash.slice(1));
+    const authCallbackKeys = ['code', 'error', 'error_code', 'error_description', 'access_token'];
+    const hasAuthCallback = authCallbackKeys.some((key) => (
+      callbackParams.has(key) || callbackHash.has(key)
+    ));
+    const callbackSuffix = hasAuthCallback
+      ? `${window.location.search}${window.location.hash}`
+      : '';
+
     appFrame.addEventListener('load', () => {
       const appDocument = appFrame.contentDocument;
       if (!appDocument) return;
       appDocument.getElementById('btnNavDownload')?.remove();
       appDocument.getElementById('viewDownload')?.remove();
     });
+
+    if (hasAuthCallback) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    appFrame.src = `index.html${callbackSuffix}`;
   </script>
 </body>
 </html>
