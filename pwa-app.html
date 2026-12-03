@@ -3,51 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Planificador inteligente de horarios y análisis de archivos Excel.">
+  <meta http-equiv="refresh" content="0;url=./pwa-app/">
   <title>Crono-SYS</title>
-  <style>
-    html,
-    body {
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      overflow: hidden;
-    }
-
-    iframe {
-      display: block;
-      width: 100%;
-      height: 100%;
-      border: 0;
-      background: #fff;
-    }
-  </style>
 </head>
 <body>
-  <iframe id="cronoSysApp" title="Crono-SYS"></iframe>
   <script>
-    const appFrame = document.getElementById('cronoSysApp');
-    const callbackParams = new URLSearchParams(window.location.search);
-    const callbackHash = new URLSearchParams(window.location.hash.slice(1));
-    const authCallbackKeys = ['code', 'error', 'error_code', 'error_description', 'access_token'];
-    const hasAuthCallback = authCallbackKeys.some((key) => (
-      callbackParams.has(key) || callbackHash.has(key)
-    ));
-    const callbackSuffix = hasAuthCallback
-      ? `${window.location.search}${window.location.hash}`
-      : '';
-
-    appFrame.addEventListener('load', () => {
-      const appDocument = appFrame.contentDocument;
-      if (!appDocument) return;
-      appDocument.getElementById('btnNavDownload')?.remove();
-      appDocument.getElementById('viewDownload')?.remove();
-    });
-
-    if (hasAuthCallback) {
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-    appFrame.src = `index.html${callbackSuffix}`;
+    const target = new URL('./pwa-app/', window.location.href);
+    target.search = window.location.search;
+    target.hash = window.location.hash;
+    window.location.replace(target);
   </script>
 </body>
 </html>
