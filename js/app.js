@@ -188,6 +188,10 @@ const App = {
     } else if (viewName === 'app') {
       if (viewApp) viewApp.classList.remove('view-hidden');
       this.state.isPreviewMode = !!options.preview;
+      const appDownloadButton = document.getElementById('btnAppDownload');
+      if (appDownloadButton) {
+        appDownloadButton.hidden = this.state.isPreviewMode || window.self !== window.top;
+      }
 
       const previewBanner = document.getElementById('previewModeBanner');
       const statSecurity = document.getElementById('statSecurityText');
@@ -342,6 +346,9 @@ const App = {
 
     const btnNavDownload = document.getElementById('btnNavDownload');
     if (btnNavDownload) btnNavDownload.addEventListener('click', () => this.showView('download'));
+
+    const btnAppDownload = document.getElementById('btnAppDownload');
+    if (btnAppDownload) btnAppDownload.addEventListener('click', () => this.showView('download'));
 
     ['downloadWindows', 'downloadAndroid'].forEach((id) => {
       const link = document.getElementById(id);
