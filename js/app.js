@@ -506,15 +506,6 @@ const App = {
       btnSavePreview.addEventListener('click', () => this.showView('auth', { mode: 'signup' }));
     }
 
-    // Retorno a la Portada desde la App
-    const btnAppLogoHome = document.getElementById('btnAppHomeLogo');
-    if (btnAppLogoHome) {
-      btnAppLogoHome.addEventListener('click', (e) => {
-        e.preventDefault();
-        this.showView('landing');
-      });
-    }
-
     // --- ACCIONES DENTRO DEL HORARIO Y TAREAS ---
     const btnDownload = document.getElementById('btnDownloadTemplate');
     if (btnDownload) {
