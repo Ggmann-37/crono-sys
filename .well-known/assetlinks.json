@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.ggmann_37.twa",
+        "sha256_cert_fingerprints": ["4B:63:64:1D:48:5B:5D:D2:1D:6D:00:9F:DF:16:34:A3:D6:F9:53:F6:EB:0A:76:7C:C4:FB:5C:42:4C:60:A4:A9"]
+      }
+    }]
