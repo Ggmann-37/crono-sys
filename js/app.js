@@ -223,8 +223,12 @@ const App = {
   },
 
   updateChatbotVisibility() {
+    const user = SupabaseService.currentUser;
+    const isAuthenticated = Boolean(
+      user && (user.email_confirmed_at || user.confirmed_at)
+    );
     const shouldShowChatbot = Boolean(
-      SupabaseService.currentUser && this.state.currentView === 'app'
+      isAuthenticated && this.state.currentView === 'app' && !this.state.isPreviewMode
     );
     document.body.classList.toggle('chatbot-visible', shouldShowChatbot);
 
