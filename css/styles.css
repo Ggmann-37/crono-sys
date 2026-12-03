@@ -2584,6 +2584,34 @@ body.is-mobile-device .modal-body {
   text-align: center;
 }
 
+.download-security-link {
+  color: #1d4ed8;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.download-security-link:hover {
+  color: #1e40af;
+}
+
+.download-security-link:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+
+.download-security-disclaimer {
+  margin: 0.25rem 0 0;
+  color: #64748b;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .download-android-button {
   display: inline-flex;
   align-items: center;
