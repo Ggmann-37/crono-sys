@@ -363,7 +363,11 @@ const App = {
     if (btnBackToLanding) {
       btnBackToLanding.addEventListener('click', (e) => {
         e.preventDefault();
-        this.showView('landing');
+        const user = SupabaseService.currentUser;
+        const isAuthenticated = Boolean(
+          user && (user.email_confirmed_at || user.confirmed_at)
+        );
+        this.showView(isAuthenticated ? 'app' : 'landing', { preview: false });
       });
     }
 
