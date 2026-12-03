@@ -2,7 +2,7 @@
 
 ## Descargas de escritorio
 
-La página de descargas obtiene los instaladores desde la última release de GitHub. Publica en cada release los archivos `Crono-SYS.msi`, `Crono-SYS.apk` y `Crono-SYS.aab`. Los botones de Windows y Android descargan, respectivamente, `Crono-SYS.msi` y `Crono-SYS.apk` desde la última release; el archivo AAB queda disponible como paquete de distribución para Android.
+La página de descargas ofrece Crono-SYS para Windows y Android. Para publicar el instalador de Windows, sube el archivo `Crono-SYS.msi` a la raíz del repositorio; el botón de Windows descarga ese archivo. La descarga de Android utiliza `assets/android/Crono-SYS.apk`.
 
 ## Protección de autenticación con Cloudflare Turnstile
 
