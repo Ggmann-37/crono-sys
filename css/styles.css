@@ -2528,10 +2528,19 @@ body.is-mobile-device .modal-body {
 }
 
 .download-options {
+  width: min(100%, 390px);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.7rem;
+}
+
+.download-platform-status {
+  width: 100%;
+  margin: 0 0 0.25rem;
+  color: #475569;
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .download-primary-button {
@@ -2540,6 +2549,8 @@ body.is-mobile-device .modal-body {
   align-items: center;
   justify-content: center;
   gap: 0.8rem;
+  box-sizing: border-box;
+  width: 100%;
   padding: 0.9rem 2rem;
   border-radius: var(--radius-full);
   background: #1a73e8;
@@ -2557,15 +2568,29 @@ body.is-mobile-device .modal-body {
   box-shadow: 0 9px 20px rgba(26, 115, 232, 0.25);
 }
 
+.download-primary-button[aria-disabled="true"],
+.download-android-button[aria-disabled="true"] {
+  border-color: #e2e8f0;
+  background: #f1f5f9;
+  color: #94a3b8;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .download-platform-note {
   color: #64748b;
   font-size: 0.9rem;
+  text-align: center;
 }
 
 .download-android-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.55rem;
+  box-sizing: border-box;
+  width: 100%;
   margin-top: 0.55rem;
   padding: 0.7rem 1.1rem;
   border: 1px solid #cbd5e1;
@@ -2575,6 +2600,10 @@ body.is-mobile-device .modal-body {
   font-weight: 650;
   text-decoration: none;
   transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.download-android-button[aria-disabled="true"] {
+  border: 1px solid #e2e8f0;
 }
 
 .download-android-button:hover {
@@ -2626,6 +2655,7 @@ body.is-mobile-device .modal-body {
 
   .download-header {
     min-height: 60px;
+    gap: 0.5rem;
   }
 
   .download-back-link {
@@ -2645,6 +2675,10 @@ body.is-mobile-device .modal-body {
 
   .download-headline {
     font-size: clamp(2.15rem, 10vw, 3rem);
+  }
+
+  .download-headline br {
+    display: none;
   }
 
   .download-description {
@@ -2669,8 +2703,30 @@ body.is-mobile-device .modal-body {
 
   .download-primary-button {
     min-height: 58px;
-    padding: 0.8rem 1.35rem;
-    font-size: 1.02rem;
+    padding: 0.8rem 1rem;
+    font-size: 0.98rem;
+  }
+
+  .download-platform-status,
+  .download-platform-note {
+    font-size: 0.82rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .download-page {
+    padding-right: 0.75rem;
+    padding-left: 0.75rem;
+  }
+
+  .download-back-link {
+    gap: 0.25rem;
+    font-size: 0.76rem;
+  }
+
+  .download-animation-toggle {
+    padding: 0.5rem;
+    font-size: 0.72rem;
   }
 }
 

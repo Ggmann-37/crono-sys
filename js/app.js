@@ -43,6 +43,7 @@ const App = {
 
     // 3. Vincular Eventos de la Interfaz
     this.bindEvents();
+    this.configureDownloadLinks();
 
     // 4. Configurar Detector Responsivo en Segundo Plano (Móvil / Ordenador)
     this.initResponsiveDetector();
@@ -89,6 +90,62 @@ const App = {
     updateDeviceClass();
     window.addEventListener('resize', updateDeviceClass, { passive: true });
     window.addEventListener('orientationchange', updateDeviceClass, { passive: true });
+  },
+
+  detectOperatingSystem() {
+    const platform = navigator.userAgentData?.platform || navigator.platform || '';
+    const userAgent = navigator.userAgent || '';
+    const device = `${platform} ${userAgent}`;
+
+    if (/android/i.test(device)) return 'android';
+    if (/windows/i.test(device)) return 'windows';
+    if (/iphone|ipad|ipod/i.test(device)) return 'ios';
+    if (/macintosh|mac os/i.test(device)) return 'macos';
+    if (/linux/i.test(device)) return 'linux';
+    return 'unknown';
+  },
+
+  configureDownloadLinks() {
+    const platform = this.detectOperatingSystem();
+    const platformLabels = {
+      android: 'Android',
+      windows: 'Windows',
+      ios: 'iOS',
+      macos: 'macOS',
+      linux: 'Linux',
+      unknown: 'desconocido'
+    };
+    const status = document.getElementById('downloadPlatformStatus');
+    const windowsLink = document.getElementById('downloadWindows');
+    const androidLink = document.getElementById('downloadAndroid');
+
+    [
+      { link: windowsLink, supportedPlatform: 'windows' },
+      { link: androidLink, supportedPlatform: 'android' }
+    ].forEach(({ link, supportedPlatform }) => {
+      if (!link) return;
+      const isSupported = platform === supportedPlatform;
+      if (isSupported) {
+        link.href = link.dataset.downloadUrl;
+        link.removeAttribute('aria-disabled');
+        link.removeAttribute('tabindex');
+      } else {
+        link.removeAttribute('href');
+        link.setAttribute('aria-disabled', 'true');
+        link.setAttribute('tabindex', '-1');
+      }
+    });
+
+    if (!status) return;
+    if (platform === 'windows') {
+      status.textContent = 'Sistema detectado: Windows. El instalador para Windows está disponible.';
+    } else if (platform === 'android') {
+      status.textContent = 'Sistema detectado: Android. El instalador APK está disponible.';
+    } else if (platform === 'unknown') {
+      status.textContent = 'No se pudo detectar tu sistema operativo. Las descargas están desactivadas.';
+    } else {
+      status.textContent = `Sistema detectado: ${platformLabels[platform]}. No hay un instalador compatible para este sistema.`;
+    }
   },
 
   // ==========================================
@@ -285,6 +342,15 @@ const App = {
 
     const btnNavDownload = document.getElementById('btnNavDownload');
     if (btnNavDownload) btnNavDownload.addEventListener('click', () => this.showView('download'));
+
+    ['downloadWindows', 'downloadAndroid'].forEach((id) => {
+      const link = document.getElementById(id);
+      if (link) {
+        link.addEventListener('click', (event) => {
+          if (link.getAttribute('aria-disabled') === 'true') event.preventDefault();
+        });
+      }
+    });
 
     const btnBackToLanding = document.getElementById('btnBackToLanding');
     if (btnBackToLanding) {
