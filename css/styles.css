@@ -2585,23 +2585,45 @@ body.is-mobile-device .modal-body {
 }
 
 .download-security-link {
-  color: #1d4ed8;
-  font-size: 0.86rem;
-  font-weight: 600;
-  line-height: 1.5;
-  text-align: center;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #bfdbfe;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #eff6ff, #dbeafe);
+  color: #2563eb;
+  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.12);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .download-security-link:hover {
-  color: #1e40af;
+  transform: translateY(-2px);
+  background: linear-gradient(145deg, #dbeafe, #bfdbfe);
+  box-shadow: 0 6px 12px rgba(37, 99, 235, 0.2);
+}
+
+.download-security-link svg {
+  width: 25px;
+  height: 25px;
+}
+
+.download-security-shield {
+  fill: currentColor;
+}
+
+.download-security-check {
+  fill: none;
+  stroke: #ffffff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .download-security-link:focus-visible {
-  border-radius: 3px;
   outline: 2px solid #2563eb;
-  outline-offset: 3px;
+  outline-offset: 4px;
 }
 
 .download-security-disclaimer {
