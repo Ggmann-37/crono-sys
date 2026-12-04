@@ -1,7 +1,7 @@
 // Service Worker para Crono-SYS (Compatible con PWABuilder)
 // Estrategia: Network-first con fallback a Cache y página offline
 
-const CACHE_NAME = 'crono-sys-pwa-v4';
+const CACHE_NAME = 'crono-sys-pwa-v5';
 const OFFLINE_URL = 'offline.html';
 
 const ASSETS_TO_CACHE = [
@@ -12,6 +12,7 @@ const ASSETS_TO_CACHE = [
   './css/styles.css',
   './js/app.js',
   './js/calendar-view.js',
+  './js/product-tour.js',
   './js/excel-parser.js',
   './js/scheduler.js',
   './js/supabase-client.js',

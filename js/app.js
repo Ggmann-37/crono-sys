@@ -16,7 +16,32 @@ const App = {
     currentView: 'landing', // 'landing', 'auth', 'app'
     authMode: 'signup',     // 'signup' o 'login'
     isPreviewMode: false,   // Si es true, no guarda en la nube
+    productTourPending: false,
     pendingConfirmationEmail: ''
+  },
+
+  startProductTourIfNeeded(force = false) {
+    if (this.state.productTourPending || ProductTour.root) return;
+    const user = SupabaseService.currentUser;
+    if (!force && (
+      this.state.isPreviewMode ||
+      !user ||
+      user.user_metadata?.calendar_tour_completed === true
+    )) return;
+
+    this.state.productTourPending = true;
+    ProductTour.start(async () => {
+      try {
+        if (!this.state.isPreviewMode && SupabaseService.currentUser) {
+          await SupabaseService.completeCalendarTour();
+        }
+      } catch (error) {
+        console.error('No se pudo guardar la finalización del tutorial:', error);
+        this.showToast('No se pudo guardar el tutorial como completado. Puedes volver a intentarlo desde Ayuda.', 'error');
+      } finally {
+        this.state.productTourPending = false;
+      }
+    });
   },
 
   turnstile: {
@@ -220,6 +245,7 @@ const App = {
       setTimeout(() => {
         this.updateCalendar();
         CalendarView.setupAutoScroll();
+        this.startProductTourIfNeeded();
       }, 50);
 
       window.scrollTo(0, 0);
@@ -538,6 +564,11 @@ const App = {
     const btnOpenTask = document.getElementById('btnOpenTaskModal');
     if (btnOpenTask) {
       btnOpenTask.addEventListener('click', () => this.openModal('taskModal'));
+    }
+
+    const btnStartProductTour = document.getElementById('btnStartProductTour');
+    if (btnStartProductTour) {
+      btnStartProductTour.addEventListener('click', () => this.startProductTourIfNeeded(true));
     }
 
     const btnQuickAdd = document.getElementById('btnQuickAddTask');

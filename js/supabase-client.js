@@ -65,13 +65,31 @@ const SupabaseService = {
       email,
       password,
       options: {
-        data: { full_name: fullName },
+        data: {
+          full_name: fullName,
+          calendar_tour_completed: false
+        },
         captchaToken
       }
     });
     if (error) throw error;
     this.currentUser = data.session ? data.user : null;
     return data;
+  },
+
+  async completeCalendarTour() {
+    if (!this.client || !this.currentUser) {
+      throw new Error('No hay una sesión activa para guardar el tutorial');
+    }
+
+    const { data, error } = await this.client.auth.updateUser({
+      data: {
+        ...this.currentUser.user_metadata,
+        calendar_tour_completed: true
+      }
+    });
+    if (error) throw error;
+    this.currentUser = data.user;
   },
 
   /**

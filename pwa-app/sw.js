@@ -1,4 +1,4 @@
-const CACHE_NAME = 'crono-sys-pwa-app-v1';
+const CACHE_NAME = 'crono-sys-pwa-app-v2';
 const OFFLINE_URL = new URL('../offline.html', self.location).href;
 const ASSETS_TO_CACHE = [
   './',
@@ -8,6 +8,7 @@ const ASSETS_TO_CACHE = [
   '../css/styles.css',
   '../js/app.js',
   '../js/calendar-view.js',
+  '../js/product-tour.js',
   '../js/excel-parser.js',
   '../js/scheduler.js',
   '../js/supabase-client.js',
