@@ -7,6 +7,8 @@ const CalendarView = {
   container: null,
   currentBlocks: [],
   hourHeight: 52, // Altura en píxeles de cada hora
+  weekStart: null,
+  onWeekChange: null,
   activeDays: ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'],
   dayLabels: {
     lunes: 'Lunes',
@@ -24,9 +26,41 @@ const CalendarView = {
    */
   init(containerElement) {
     this.container = containerElement;
+    this.weekStart = this.getStartOfWeek(new Date());
     this.render();
     this.setupAutoScroll();
     this.startCurrentTimeIndicator();
+  },
+
+  getStartOfWeek(date) {
+    const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const day = monday.getDay();
+    monday.setDate(monday.getDate() + (day === 0 ? -6 : 1 - day));
+    return monday;
+  },
+
+  formatDate(date) {
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0')
+    ].join('-');
+  },
+
+  getWeekStartDate() {
+    return this.formatDate(this.weekStart);
+  },
+
+  changeWeek(offset) {
+    this.weekStart.setDate(this.weekStart.getDate() + offset * 7);
+    this.render();
+    if (typeof this.onWeekChange === 'function') this.onWeekChange();
+  },
+
+  goToCurrentWeek() {
+    this.weekStart = this.getStartOfWeek(new Date());
+    this.render();
+    if (typeof this.onWeekChange === 'function') this.onWeekChange();
   },
 
   /**
@@ -73,23 +107,33 @@ const CalendarView = {
       ? ['lunes', 'martes', 'miercoles', 'jueves', 'viernes']
       : this.activeDays;
 
-    const todayKey = this.getTodayKey();
+    const today = new Date();
+    const todayDate = this.formatDate(today);
+    const monthLabel = new Intl.DateTimeFormat('es-ES', {
+      month: 'short',
+      year: 'numeric'
+    }).format(this.weekStart);
 
     let html = `
       <div class="teams-calendar-wrapper">
         <!-- Cabecera de días (Sticky Top) -->
         <div class="calendar-header-row">
           <div class="calendar-time-corner">
-            <span class="timezone-label">GMT+1</span>
+            <span class="timezone-label">${monthLabel}</span>
           </div>
           <div class="calendar-days-header" style="grid-template-columns: repeat(${visibleDays.length}, 1fr);">
     `;
 
     visibleDays.forEach(day => {
-      const isToday = day === todayKey;
+      const dayIndex = this.activeDays.indexOf(day);
+      const date = new Date(this.weekStart);
+      date.setDate(date.getDate() + dayIndex);
+      const dateKey = this.formatDate(date);
+      const isToday = dateKey === todayDate;
       html += `
-        <div class="day-column-header ${isToday ? 'is-today' : ''}" data-day="${day}">
+        <div class="day-column-header ${isToday ? 'is-today' : ''}" data-day="${day}" data-date="${dateKey}">
           <span class="day-name">${this.dayLabels[day]}</span>
+          <span class="day-date">${date.getDate()}</span>
           <span class="day-badge ${isToday ? 'badge-today' : ''}">
             ${isToday ? 'Hoy' : ''}
           </span>
@@ -126,9 +170,13 @@ const CalendarView = {
     `;
 
     visibleDays.forEach(day => {
-      const isToday = day === todayKey;
+      const dayIndex = this.activeDays.indexOf(day);
+      const date = new Date(this.weekStart);
+      date.setDate(date.getDate() + dayIndex);
+      const dateKey = this.formatDate(date);
+      const isToday = dateKey === todayDate;
       html += `
-        <div class="day-track-column ${isToday ? 'is-today-track' : ''}" data-day="${day}" style="height: ${24 * this.hourHeight}px;">
+        <div class="day-track-column ${isToday ? 'is-today-track' : ''}" data-day="${day}" data-date="${dateKey}" style="height: ${24 * this.hourHeight}px;">
           <!-- Líneas de fondo de cada hora -->
           <div class="day-grid-lines">
       `;
@@ -149,7 +197,9 @@ const CalendarView = {
       `;
 
       // Filtrar y renderizar bloques de este día
-      const dayBlocks = this.currentBlocks.filter(b => b.day === day);
+      const dayBlocks = this.currentBlocks.filter(b =>
+        b.day === day && (!b.date || b.date === dateKey)
+      );
       dayBlocks.forEach(b => {
         html += this.renderEventBlock(b);
       });

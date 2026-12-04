@@ -146,7 +146,7 @@ const SmartScheduler = {
    * @param {Array} currentBlocks - Bloques de horario actuales
    * @returns {Object} Resultado con los bloques nuevos generados y el estado
    */
-  scheduleTask(task, currentBlocks) {
+  scheduleTask(task, currentBlocks, weekStart = task.weekStart) {
     const occupiedMap = this.buildOccupiedMap(currentBlocks);
     const preferredDays = (task.preferredDays && task.preferredDays.length > 0)
       ? task.preferredDays
@@ -201,6 +201,7 @@ const SmartScheduler = {
               taskId: task.id,
               scheduleId: task.scheduleId || null,
               day: day,
+              date: this.getDateForDay(weekStart, day),
               startTime: this.minutesToTime(sessionStartMin),
               endTime: this.minutesToTime(sessionEndMin),
               title: task.title,
@@ -226,6 +227,7 @@ const SmartScheduler = {
                 id: 'break-' + task.id + '-' + c + '-' + Date.now(),
                 taskId: task.id,
                 day: day,
+                date: this.getDateForDay(weekStart, day),
                 startTime: this.minutesToTime(sessionEndMin),
                 endTime: this.minutesToTime(sessionEndMin + restBetweenMin),
                 title: `Descanso (${restBetweenMin}m)`,
@@ -282,7 +284,19 @@ const SmartScheduler = {
    * @param {Array} tasks - Lista de tareas a programar
    * @param {Array} baseBlocks - Bloques base del Excel
    */
-  reorganizeAll(tasks, baseBlocks) {
+  getDateForDay(weekStart, day) {
+    if (!weekStart) return null;
+    const [year, month, date] = weekStart.split('-').map(Number);
+    const dayDate = new Date(year, month - 1, date);
+    dayDate.setDate(dayDate.getDate() + this.DAYS_ORDER.indexOf(day));
+    return [
+      dayDate.getFullYear(),
+      String(dayDate.getMonth() + 1).padStart(2, '0'),
+      String(dayDate.getDate()).padStart(2, '0')
+    ].join('-');
+  },
+
+  reorganizeAll(tasks, baseBlocks, weekStart) {
     // Conservar solo bloques base del Excel
     let currentBlocks = [...baseBlocks];
     const allTaskBlocks = [];
@@ -291,14 +305,14 @@ const SmartScheduler = {
 
     // Ordenar tareas por prioridad (high > medium > low)
     const priorityWeight = { high: 3, medium: 2, low: 1 };
-    const sortedTasks = [...tasks].sort((a, b) => {
+    const sortedTasks = tasks.filter(task => task.weekStart === weekStart).sort((a, b) => {
       const pA = priorityWeight[a.priority] || 2;
       const pB = priorityWeight[b.priority] || 2;
       return pB - pA;
     });
 
     sortedTasks.forEach(task => {
-      const res = this.scheduleTask(task, currentBlocks);
+      const res = this.scheduleTask(task, currentBlocks, weekStart);
       if (res.placedBlocks.length > 0) {
         allTaskBlocks.push(...res.placedBlocks);
         allBreaks.push(...res.breakBlocks);

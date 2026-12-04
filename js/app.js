@@ -40,6 +40,11 @@ const App = {
     // 2. Inicializar Calendario estilo Outlook/Teams
     const calendarContainer = document.getElementById('calendarMainContainer');
     CalendarView.init(calendarContainer);
+    CalendarView.onWeekChange = () => {
+      this.updateCalendarWeekLabel();
+      this.reorganizeAllTasks(false);
+    };
+    this.updateCalendarWeekLabel();
 
     // 3. Vincular Eventos de la Interfaz
     this.bindEvents();
@@ -748,6 +753,13 @@ const App = {
       });
     }
 
+    const btnPreviousWeek = document.getElementById('btnPreviousWeek');
+    const btnNextWeek = document.getElementById('btnNextWeek');
+    const btnCurrentWeek = document.getElementById('btnCurrentWeek');
+    if (btnPreviousWeek) btnPreviousWeek.addEventListener('click', () => CalendarView.changeWeek(-1));
+    if (btnNextWeek) btnNextWeek.addEventListener('click', () => CalendarView.changeWeek(1));
+    if (btnCurrentWeek) btnCurrentWeek.addEventListener('click', () => CalendarView.goToCurrentWeek());
+
     const btnOptimize = document.getElementById('btnAutoOptimizeAll');
     if (btnOptimize) {
       btnOptimize.addEventListener('click', () => this.reorganizeAllTasks());
@@ -1066,7 +1078,7 @@ const App = {
     }
 
     const newTask = {
-      id: 'task-' + Date.now(),
+      id: crypto.randomUUID(),
       scheduleId: this.state.scheduleId,
       title: title,
       category: category,
@@ -1076,6 +1088,7 @@ const App = {
       restBetweenMinutes: restBetweenMinutes,
       timePreference: timePreference,
       preferredDays: checkedDays,
+      weekStart: CalendarView.getWeekStartDate(),
       status: 'scheduled',
       createdAt: new Date().toISOString()
     };
@@ -1138,7 +1151,11 @@ const App = {
       return;
     }
 
-    const result = SmartScheduler.reorganizeAll(this.state.tasks, this.state.baseBlocks);
+    const result = SmartScheduler.reorganizeAll(
+      this.state.tasks,
+      this.state.baseBlocks,
+      CalendarView.getWeekStartDate()
+    );
     this.state.taskBlocks = result.taskBlocks;
     this.state.breakBlocks = result.breakBlocks;
 
@@ -1231,6 +1248,18 @@ const App = {
       ...this.state.breakBlocks
     ];
     CalendarView.setBlocks(all);
+  },
+
+  updateCalendarWeekLabel() {
+    const label = document.getElementById('calendarWeekLabel');
+    if (!label || !CalendarView.weekStart) return;
+    const end = new Date(CalendarView.weekStart);
+    end.setDate(end.getDate() + 6);
+    const format = date => new Intl.DateTimeFormat('es-ES', {
+      day: 'numeric',
+      month: 'short'
+    }).format(date);
+    label.textContent = `${format(CalendarView.weekStart)} - ${format(end)}`;
   },
 
   renderTaskCards() {
@@ -1383,7 +1412,10 @@ const App = {
 
     const taskRes = await SupabaseService.loadTasks();
     if (taskRes.success && taskRes.tasks) {
-      this.state.tasks = taskRes.tasks;
+      this.state.tasks = taskRes.tasks.map(task => ({
+        ...task,
+        weekStart: task.weekStart || CalendarView.getWeekStartDate()
+      }));
       if (this.state.tasks.length > 0) {
         this.reorganizeAllTasks(false);
       }

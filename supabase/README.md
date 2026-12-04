@@ -27,6 +27,8 @@ El script creará automáticamente:
 - **Políticas RLS**: Cada tabla tendrá `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;` y políticas estrictas vinculadas a `auth.uid() = user_id`.
 - **Triggers**: Creación automática del perfil al registrar un nuevo usuario con Supabase Auth.
 
+La columna `tasks.week_start` guarda el lunes de la semana a la que pertenece cada tarea. Si la base de datos ya estaba configurada, vuelve a ejecutar el script para añadirla sin borrar los datos existentes.
+
 ---
 
 ## Paso 3: Configuración de Autenticación en Supabase

@@ -636,6 +636,12 @@
         </div>
 
         <div class="control-buttons-group">
+          <div class="calendar-week-navigation" aria-label="Navegar por semanas">
+            <button class="btn btn-icon-only" id="btnPreviousWeek" type="button" aria-label="Semana anterior" title="Semana anterior">&lsaquo;</button>
+            <span id="calendarWeekLabel" aria-live="polite"></span>
+            <button class="btn btn-icon-only" id="btnNextWeek" type="button" aria-label="Semana siguiente" title="Semana siguiente">&rsaquo;</button>
+            <button class="btn btn-secondary" id="btnCurrentWeek" type="button">Hoy</button>
+          </div>
           <!-- Selector Días Laborales vs Semana Completa -->
           <div class="pill-switch">
             <button class="pill-btn active" id="btnViewAllWeek">Semana (L-D)</button>

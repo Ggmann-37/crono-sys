@@ -381,6 +381,7 @@ body {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .pill-switch {
@@ -420,6 +421,22 @@ body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.calendar-week-navigation {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+#calendarWeekLabel {
+  min-width: 130px;
+  text-align: center;
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: capitalize;
 }
 
 .teams-calendar-wrapper {
@@ -483,6 +500,12 @@ body {
   font-weight: 700;
   color: var(--text-main);
   text-transform: capitalize;
+}
+
+.day-date {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .day-column-header.is-today .day-name {

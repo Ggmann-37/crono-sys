@@ -420,7 +420,8 @@ const SupabaseService = {
           max_session_minutes: task.maxSessionMinutes,
           rest_between_minutes: task.restBetweenMinutes,
           priority: task.priority,
-          status: task.status || 'scheduled'
+          status: task.status || 'scheduled',
+          week_start: task.weekStart
         })
         .select()
         .single();
@@ -465,7 +466,8 @@ const SupabaseService = {
         maxSessionMinutes: t.max_session_minutes,
         restBetweenMinutes: t.rest_between_minutes,
         priority: t.priority,
-        status: t.status
+        status: t.status,
+        weekStart: t.week_start
       }));
 
       return { success: true, tasks: formatted, isLocal: false };

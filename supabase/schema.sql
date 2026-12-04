@@ -48,6 +48,9 @@ create table if not exists public.tasks (
     updated_at timestamptz default now() not null
 );
 
+alter table public.tasks
+    add column if not exists week_start date;
+
 -- 5. TABLA DE BLOQUES DEL CALENDARIO (Horario Outlook / Teams)
 -- Contiene tanto las horas base del Excel como las tareas y descansos auto-organizados
 create table if not exists public.schedule_blocks (
