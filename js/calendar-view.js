@@ -97,6 +97,14 @@ const CalendarView = {
     return parts[0] * 60 + (parts[1] || 0);
   },
 
+  getCreatorColor(userId) {
+    let hash = 0;
+    for (const char of String(userId || '')) {
+      hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    }
+    return `hsl(${hash % 360} 65% 42%)`;
+  },
+
   /**
    * Renderiza la estructura del calendario estilo Outlook / Teams
    */
@@ -237,6 +245,14 @@ const CalendarView = {
 
     const topPx = (startMin / 60) * this.hourHeight;
     const heightPx = Math.max(((endMin - startMin) / 60) * this.hourHeight - 3, 24);
+    const creatorName = block.creatorName
+      ? (window.App?.escapeHtml(block.creatorName) || '')
+      : '';
+    const creatorClass = creatorName ? 'has-creator' : '';
+    const creatorColor = this.getCreatorColor(block.createdBy);
+    const creatorTag = creatorName
+      ? `<span class="event-owner-tag" title="Añadida por ${creatorName}">${creatorName}</span>`
+      : '';
 
     let typeClass = 'event-base';
     let typeBadge = 'Horario Base';
@@ -282,8 +298,8 @@ const CalendarView = {
     }
 
     return `
-      <div class="calendar-event-card ${typeClass}" 
-           style="top: ${topPx}px; height: ${heightPx}px;"
+      <div class="calendar-event-card ${typeClass} ${creatorClass}"
+           style="top: ${topPx}px; height: ${heightPx}px; --creator-color: ${creatorColor};"
            data-id="${block.id}"
            data-title="${encodeURIComponent(block.title)}"
            data-time="${block.startTime} - ${block.endTime}"
@@ -296,6 +312,7 @@ const CalendarView = {
             <span class="event-title" title="${block.title}">${block.title}</span>
           </div>
           <div class="event-time-range">${block.startTime} - ${block.endTime}</div>
+          ${creatorTag}
           ${block.notes ? `<div class="event-notes-snippet">${block.notes}</div>` : ''}
         </div>
       </div>

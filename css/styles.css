@@ -759,6 +759,10 @@ body {
   z-index: 5;
 }
 
+.calendar-event-card.has-creator {
+  border-left-color: var(--creator-color);
+}
+
 .event-card-content {
   display: flex;
   flex-direction: column;
@@ -791,6 +795,17 @@ body {
   font-size: 0.7rem;
   font-weight: 600;
   opacity: 0.85;
+}
+
+.event-owner-tag {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--creator-color);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .event-notes-snippet {

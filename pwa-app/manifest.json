@@ -2,17 +2,20 @@
   "name": "Crono-SYS",
   "short_name": "Crono-SYS",
   "description": "Planificador inteligente de horarios y análisis de archivos Excel con descansos automáticos.",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui", "window-controls-overlay"],
+  "display_override": ["standalone"],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
   "orientation": "any",
   "background_color": "#f8fafc",
   "theme_color": "#0284c7",
   "lang": "es",
   "dir": "ltr",
   "categories": ["productivity", "education", "utilities"],
-  "id": "./",
+  "id": "./index.html",
   "prefer_related_applications": false,
   "icons": [
     {

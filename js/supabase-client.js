@@ -740,7 +740,7 @@ const SupabaseService = {
     }
 
     try {
-      const [blocksRes, tasksRes] = await Promise.all([
+      const [blocksRes, tasksRes, membersRes] = await Promise.all([
         this.client
           .from('shared_calendar_blocks')
           .select('*')
@@ -750,11 +750,21 @@ const SupabaseService = {
           .from('shared_calendar_tasks')
           .select('*')
           .eq('calendar_id', calendarId)
-          .order('created_at', { ascending: false })
+          .order('created_at', { ascending: false }),
+        this.client.rpc('get_shared_calendar_member_profiles', {
+          p_calendar_id: calendarId
+        })
       ]);
 
       if (blocksRes.error) throw blocksRes.error;
       if (tasksRes.error) throw tasksRes.error;
+      if (membersRes.error) {
+        console.warn('No se pudieron cargar los nombres de los miembros compartidos:', membersRes.error);
+      }
+      const memberNames = new Map((membersRes.data || []).map(member => [
+        member.user_id,
+        member.display_name
+      ]));
 
       const baseBlocks = (blocksRes.data || [])
         .filter(b => b.block_type === 'base')
@@ -772,6 +782,8 @@ const SupabaseService = {
       const tasks = (tasksRes.data || []).map(t => ({
         id: t.id,
         title: t.title,
+        createdBy: t.created_by,
+        creatorName: memberNames.get(t.created_by) || `Miembro ${t.created_by.slice(0, 6)}`,
         category: t.category,
         durationMinutes: t.duration_minutes,
         preferredDays: t.preferred_days,

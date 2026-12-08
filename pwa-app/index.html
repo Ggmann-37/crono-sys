@@ -36,9 +36,10 @@
     const hasAuthCallback = authCallbackKeys.some((key) => (
       callbackParams.has(key) || callbackHash.has(key)
     ));
-    const callbackSuffix = hasAuthCallback
-      ? `${window.location.search}${window.location.hash}`
-      : '';
+    const appUrl = new URL('../index.html', window.location.href);
+    appUrl.search = window.location.search;
+    appUrl.hash = window.location.hash;
+    appUrl.searchParams.set('pwa-app', '1');
 
     appFrame.addEventListener('load', () => {
       const appDocument = appFrame.contentDocument;
@@ -50,7 +51,7 @@
     if (hasAuthCallback) {
       window.history.replaceState(null, '', window.location.pathname);
     }
-    appFrame.src = `../index.html${callbackSuffix}`;
+    appFrame.src = appUrl.toString();
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

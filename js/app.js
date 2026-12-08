@@ -195,6 +195,11 @@ const App = {
       return;
     }
 
+    if (new URLSearchParams(window.location.search).has('pwa-app')) {
+      document.getElementById('btnNavDownload')?.remove();
+      document.getElementById('viewDownload')?.remove();
+    }
+
     const viewLanding = document.getElementById('viewLanding');
     const viewDownload = document.getElementById('viewDownload');
     const viewAuth = document.getElementById('viewAuth');
@@ -1150,6 +1155,14 @@ const App = {
     const newTask = {
       id: crypto.randomUUID(),
       scheduleId: this.state.scheduleId,
+      createdBy: this.state.activeSharedCalendar ? SupabaseService.currentUser?.id : null,
+      creatorName: this.state.activeSharedCalendar
+        ? (
+          SupabaseService.currentUser?.user_metadata?.full_name ||
+          SupabaseService.currentUser?.email?.split('@')[0] ||
+          `Miembro ${SupabaseService.currentUser?.id?.slice(0, 6)}`
+        )
+        : null,
       title: title,
       category: category,
       priority: priority,
@@ -1176,6 +1189,13 @@ const App = {
     if (scheduleRes.placedBlocks.length === 0) {
       this.showToast(scheduleRes.message, 'error');
       return;
+    }
+
+    if (newTask.createdBy) {
+      scheduleRes.placedBlocks.forEach(block => {
+        block.createdBy = newTask.createdBy;
+        block.creatorName = newTask.creatorName;
+      });
     }
 
     this.state.tasks.push(newTask);
@@ -1281,7 +1301,14 @@ const App = {
       this.state.baseBlocks,
       CalendarView.getWeekStartDate()
     );
-    this.state.taskBlocks = result.taskBlocks;
+    const attributionByTask = new Map(this.state.tasks.map(task => [
+      task.id,
+      { createdBy: task.createdBy, creatorName: task.creatorName }
+    ]));
+    this.state.taskBlocks = result.taskBlocks.map(block => {
+      const attribution = attributionByTask.get(block.taskId);
+      return attribution?.createdBy ? { ...block, ...attribution } : block;
+    });
     this.state.breakBlocks = result.breakBlocks;
 
     this.updateCalendar();
