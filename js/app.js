@@ -198,6 +198,7 @@ const App = {
     if (new URLSearchParams(window.location.search).has('pwa-app')) {
       document.getElementById('btnNavDownload')?.remove();
       document.getElementById('viewDownload')?.remove();
+      document.getElementById('btnAppDownload')?.remove();
     }
 
     const viewLanding = document.getElementById('viewLanding');
