@@ -12,6 +12,7 @@ const SUPABASE_CONFIG = {
 const SupabaseService = {
   client: null,
   currentUser: null,
+  sharedCalendarChannel: null,
   isInitialized: false,
 
   /**
@@ -180,6 +181,7 @@ const SupabaseService = {
    */
   async signOut() {
     if (!this.client) return;
+    await this.stopWatchingSharedCalendar();
     const { error } = await this.client.auth.signOut();
     this.currentUser = null;
     if (error) throw error;
@@ -669,6 +671,39 @@ const SupabaseService = {
       joinCode: row.join_code,
       isOwner: row.owner_id === this.currentUser.id
     };
+  },
+
+  async watchSharedCalendar(calendarId, onChange) {
+    if (!this.client) {
+      throw new Error('Cliente Supabase no disponible');
+    }
+
+    await this.stopWatchingSharedCalendar();
+
+    this.sharedCalendarChannel = this.client
+      .channel(`shared-calendar-${calendarId}`)
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'shared_calendars',
+        filter: `id=eq.${calendarId}`
+      }, onChange)
+      .subscribe((status, error) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('Error en la sincronización del calendario compartido:', error || status);
+        }
+      });
+  },
+
+  async stopWatchingSharedCalendar() {
+    const channel = this.sharedCalendarChannel;
+    this.sharedCalendarChannel = null;
+    if (!channel || !this.client) return;
+
+    const status = await this.client.removeChannel(channel);
+    if (status !== 'ok') {
+      console.error('No se pudo cerrar el canal del calendario compartido:', status);
+    }
   },
 
   /**

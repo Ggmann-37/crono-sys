@@ -5,6 +5,7 @@
  */
 
 const App = {
+  sharedCalendarRefreshTimer: null,
   state: {
     scheduleId: null,
     fileName: null,
@@ -1508,7 +1509,9 @@ const App = {
 
     if (this.state.activeSharedCalendar) {
       await this.loadActiveSharedCalendarData();
+      await this.watchActiveSharedCalendar();
     } else {
+      await this.watchActiveSharedCalendar();
       await this.loadPersonalCalendarData();
     }
   },
@@ -1572,6 +1575,34 @@ const App = {
     this.updateCalendar();
     this.renderTaskCards();
     this.updateStats();
+  },
+
+  async watchActiveSharedCalendar() {
+    if (this.sharedCalendarRefreshTimer) {
+      clearTimeout(this.sharedCalendarRefreshTimer);
+      this.sharedCalendarRefreshTimer = null;
+    }
+
+    const calendarId = this.state.activeSharedCalendar?.id;
+    if (!calendarId) {
+      await SupabaseService.stopWatchingSharedCalendar();
+      return;
+    }
+
+    await SupabaseService.watchSharedCalendar(calendarId, () => {
+      if (this.sharedCalendarRefreshTimer) {
+        clearTimeout(this.sharedCalendarRefreshTimer);
+      }
+
+      this.sharedCalendarRefreshTimer = setTimeout(() => {
+        this.sharedCalendarRefreshTimer = null;
+        if (this.state.activeSharedCalendar?.id !== calendarId) return;
+        this.loadActiveSharedCalendarData().catch(err => {
+          console.error('No se pudo sincronizar el calendario compartido:', err);
+          this.showToast('No se pudo actualizar el calendario compartido', 'error');
+        });
+      }, 200);
+    });
   },
 
   updateScheduleBadgeUI() {
@@ -1665,6 +1696,7 @@ const App = {
       this.state.activeSharedCalendar = found;
       await this.loadActiveSharedCalendarData();
     }
+    await this.watchActiveSharedCalendar();
     this.renderCalendarSelector();
   },
 
@@ -1738,6 +1770,7 @@ const App = {
           this.state.sharedCalendars = this.state.sharedCalendars.filter(c => c.id !== cal.id);
           if (this.state.activeSharedCalendar?.id === cal.id) {
             this.state.activeSharedCalendar = null;
+            await this.watchActiveSharedCalendar();
             await this.loadPersonalCalendarData();
           }
           this.renderCalendarSelector();
@@ -1774,6 +1807,7 @@ const App = {
       this.renderCalendarSelector();
       this.renderSharedCalendarsList();
       await this.loadActiveSharedCalendarData();
+      await this.watchActiveSharedCalendar();
 
       if (titleInput) titleInput.value = '';
       if (copyCheck) copyCheck.checked = false;
@@ -1803,6 +1837,7 @@ const App = {
       this.renderCalendarSelector();
       this.renderSharedCalendarsList();
       await this.loadActiveSharedCalendarData();
+      await this.watchActiveSharedCalendar();
 
       if (codeInput) codeInput.value = '';
       this.closeModal('sharedCalendarsModal');

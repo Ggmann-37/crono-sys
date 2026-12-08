@@ -28,7 +28,7 @@ El script creará automáticamente:
 - **Políticas RLS**: Cada tabla tendrá `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;` y políticas estrictas vinculadas a `auth.uid() = user_id`.
 - **Triggers**: Creación automática del perfil al registrar un nuevo usuario con Supabase Auth.
 
-La columna `tasks.week_start` guarda el lunes de la semana a la que pertenece cada tarea. Si la base de datos ya estaba configurada, ejecuta [`supabase/migrations/001_create_shared_calendar_rpc.sql`](./migrations/001_create_shared_calendar_rpc.sql) en el editor SQL para habilitar la creación segura de horarios compartidos. No es necesario volver a ejecutar el esquema completo.
+La columna `tasks.week_start` guarda el lunes de la semana a la que pertenece cada tarea. Si la base de datos ya estaba configurada, ejecuta en el editor SQL las migraciones [`001_create_shared_calendar_rpc.sql`](./migrations/001_create_shared_calendar_rpc.sql) y [`002_sync_shared_calendar_changes.sql`](./migrations/002_sync_shared_calendar_changes.sql). La segunda habilita la actualización automática del calendario compartido cuando otro miembro añade, cambia o elimina tareas o bloques. No es necesario volver a ejecutar el esquema completo.
 
 ---
 
