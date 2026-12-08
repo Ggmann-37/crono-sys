@@ -32,7 +32,7 @@
     const appFrame = document.getElementById('cronoSysApp');
     const callbackParams = new URLSearchParams(window.location.search);
     const callbackHash = new URLSearchParams(window.location.hash.slice(1));
-    const authCallbackKeys = ['code', 'error', 'error_code', 'error_description', 'access_token'];
+    const authCallbackKeys = ['code', 'error', 'error_code', 'error_description', 'access_token', 'join'];
     const hasAuthCallback = authCallbackKeys.some((key) => (
       callbackParams.has(key) || callbackHash.has(key)
     ));
