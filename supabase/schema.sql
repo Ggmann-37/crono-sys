@@ -171,3 +171,228 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
     after insert on auth.users
     for each row execute function public.handle_new_user();
+
+
+-- ==============================================================
+-- 8. CALENDARIOS COMPARTIDOS (CÓDIGO DE UNIÓN ÚNICO Y RLS)
+-- ==============================================================
+
+create table if not exists public.shared_calendars (
+    id uuid primary key default gen_random_uuid(),
+    owner_id uuid not null references auth.users(id) on delete cascade,
+    title text not null,
+    file_name text,
+    join_code text not null unique,
+    created_at timestamptz default now() not null,
+    updated_at timestamptz default now() not null
+);
+
+create table if not exists public.shared_calendar_members (
+    id uuid primary key default gen_random_uuid(),
+    calendar_id uuid not null references public.shared_calendars(id) on delete cascade,
+    user_id uuid not null references auth.users(id) on delete cascade,
+    role text not null default 'editor' check (role in ('owner', 'editor', 'viewer')),
+    joined_at timestamptz default now() not null,
+    unique (calendar_id, user_id)
+);
+
+create table if not exists public.shared_calendar_tasks (
+    id uuid primary key default gen_random_uuid(),
+    calendar_id uuid not null references public.shared_calendars(id) on delete cascade,
+    created_by uuid not null references auth.users(id) on delete cascade,
+    title text not null,
+    category text default 'estudio' check (category in ('estudio', 'tarea', 'trabajo', 'personal')),
+    duration_minutes integer not null default 60 check (duration_minutes > 0),
+    preferred_days text[] default array['lunes','martes','miercoles','jueves','viernes'],
+    time_preference text default 'any' check (time_preference in ('any', 'morning', 'afternoon', 'evening', 'custom')),
+    custom_start_time time,
+    custom_end_time time,
+    max_session_minutes integer default 60 check (max_session_minutes > 0),
+    rest_between_minutes integer default 15 check (rest_between_minutes >= 0),
+    priority text default 'medium' check (priority in ('low', 'medium', 'high')),
+    status text default 'scheduled' check (status in ('pending', 'scheduled', 'completed')),
+    week_start date,
+    created_at timestamptz default now() not null
+);
+
+create table if not exists public.shared_calendar_blocks (
+    id uuid primary key default gen_random_uuid(),
+    calendar_id uuid not null references public.shared_calendars(id) on delete cascade,
+    created_by uuid not null references auth.users(id) on delete cascade,
+    task_id uuid references public.shared_calendar_tasks(id) on delete set null,
+    day_of_week text not null check (day_of_week in ('lunes','martes','miercoles','jueves','viernes','sabado','domingo')),
+    start_time time not null,
+    end_time time not null,
+    title text not null,
+    block_type text not null default 'base' check (block_type in ('base', 'study', 'task', 'break')),
+    color text default '#0284c7',
+    notes text,
+    created_at timestamptz default now() not null
+);
+
+create index if not exists idx_shared_calendars_owner on public.shared_calendars(owner_id);
+create index if not exists idx_shared_calendars_code on public.shared_calendars(join_code);
+create index if not exists idx_shared_members_user on public.shared_calendar_members(user_id);
+create index if not exists idx_shared_members_cal on public.shared_calendar_members(calendar_id);
+create index if not exists idx_shared_blocks_cal on public.shared_calendar_blocks(calendar_id);
+create index if not exists idx_shared_tasks_cal on public.shared_calendar_tasks(calendar_id);
+
+-- Función auxiliar para evitar recursión en RLS
+create or replace function public.is_shared_calendar_member(p_calendar_id uuid)
+returns boolean as $$
+begin
+    return exists (
+        select 1
+        from public.shared_calendars sc
+        where sc.id = p_calendar_id
+          and sc.owner_id = auth.uid()
+    ) or exists (
+        select 1
+        from public.shared_calendar_members scm
+        where scm.calendar_id = p_calendar_id
+          and scm.user_id = auth.uid()
+    );
+end;
+$$ language plpgsql security definer set search_path = public;
+
+-- RPC segura para unirse mediante código único sin exponer el resto de calendarios
+create or replace function public.join_shared_calendar(p_code text)
+returns table (
+    id uuid,
+    title text,
+    file_name text,
+    join_code text,
+    owner_id uuid,
+    role text
+) as $$
+declare
+    v_cal public.shared_calendars%rowtype;
+    v_uid uuid := auth.uid();
+    v_role text;
+begin
+    if v_uid is null then
+        raise exception 'Debes iniciar sesión para unirte a un calendario compartido';
+    end if;
+
+    select * into v_cal
+    from public.shared_calendars sc
+    where upper(trim(sc.join_code)) = upper(trim(p_code))
+    limit 1;
+
+    if not found then
+        raise exception 'Código de calendario no válido o no encontrado';
+    end if;
+
+    if v_cal.owner_id = v_uid then
+        v_role := 'owner';
+    else
+        v_role := 'editor';
+    end if;
+
+    insert into public.shared_calendar_members (calendar_id, user_id, role)
+    values (v_cal.id, v_uid, v_role)
+    on conflict (calendar_id, user_id) do nothing;
+
+    return query
+    select v_cal.id, v_cal.title, v_cal.file_name, v_cal.join_code, v_cal.owner_id, v_role;
+end;
+$$ language plpgsql security definer set search_path = public;
+
+grant execute on function public.join_shared_calendar(text) to authenticated;
+
+-- Habilitar RLS en tablas compartidas
+alter table public.shared_calendars enable row level security;
+alter table public.shared_calendar_members enable row level security;
+alter table public.shared_calendar_tasks enable row level security;
+alter table public.shared_calendar_blocks enable row level security;
+
+-- Políticas para shared_calendars
+drop policy if exists "Miembros pueden ver calendarios compartidos" on public.shared_calendars;
+create policy "Miembros pueden ver calendarios compartidos"
+    on public.shared_calendars for select
+    using (public.is_shared_calendar_member(id));
+
+drop policy if exists "Usuarios pueden crear calendarios compartidos" on public.shared_calendars;
+create policy "Usuarios pueden crear calendarios compartidos"
+    on public.shared_calendars for insert
+    with check (auth.uid() = owner_id);
+
+drop policy if exists "Propietarios pueden actualizar calendarios compartidos" on public.shared_calendars;
+create policy "Propietarios pueden actualizar calendarios compartidos"
+    on public.shared_calendars for update
+    using (auth.uid() = owner_id);
+
+drop policy if exists "Propietarios pueden borrar calendarios compartidos" on public.shared_calendars;
+create policy "Propietarios pueden borrar calendarios compartidos"
+    on public.shared_calendars for delete
+    using (auth.uid() = owner_id);
+
+-- Políticas para shared_calendar_members
+drop policy if exists "Miembros pueden ver integrantes del calendario" on public.shared_calendar_members;
+create policy "Miembros pueden ver integrantes del calendario"
+    on public.shared_calendar_members for select
+    using (public.is_shared_calendar_member(calendar_id));
+
+drop policy if exists "Propietarios o miembros pueden añadirse" on public.shared_calendar_members;
+create policy "Propietarios o miembros pueden añadirse"
+    on public.shared_calendar_members for insert
+    with check (
+        auth.uid() = user_id
+        or exists (
+            select 1 from public.shared_calendars sc
+            where sc.id = calendar_id and sc.owner_id = auth.uid()
+        )
+    );
+
+drop policy if exists "Miembros pueden salir o propietario eliminar" on public.shared_calendar_members;
+create policy "Miembros pueden salir o propietario eliminar"
+    on public.shared_calendar_members for delete
+    using (
+        auth.uid() = user_id
+        or exists (
+            select 1 from public.shared_calendars sc
+            where sc.id = calendar_id and sc.owner_id = auth.uid()
+        )
+    );
+
+-- Políticas para shared_calendar_tasks
+drop policy if exists "Miembros pueden ver tareas compartidas" on public.shared_calendar_tasks;
+create policy "Miembros pueden ver tareas compartidas"
+    on public.shared_calendar_tasks for select
+    using (public.is_shared_calendar_member(calendar_id));
+
+drop policy if exists "Miembros pueden crear tareas compartidas" on public.shared_calendar_tasks;
+create policy "Miembros pueden crear tareas compartidas"
+    on public.shared_calendar_tasks for insert
+    with check (public.is_shared_calendar_member(calendar_id) and auth.uid() = created_by);
+
+drop policy if exists "Miembros pueden actualizar tareas compartidas" on public.shared_calendar_tasks;
+create policy "Miembros pueden actualizar tareas compartidas"
+    on public.shared_calendar_tasks for update
+    using (public.is_shared_calendar_member(calendar_id));
+
+drop policy if exists "Miembros pueden borrar tareas compartidas" on public.shared_calendar_tasks;
+create policy "Miembros pueden borrar tareas compartidas"
+    on public.shared_calendar_tasks for delete
+    using (public.is_shared_calendar_member(calendar_id));
+
+-- Políticas para shared_calendar_blocks
+drop policy if exists "Miembros pueden ver bloques compartidos" on public.shared_calendar_blocks;
+create policy "Miembros pueden ver bloques compartidos"
+    on public.shared_calendar_blocks for select
+    using (public.is_shared_calendar_member(calendar_id));
+
+drop policy if exists "Miembros pueden crear bloques compartidos" on public.shared_calendar_blocks;
+create policy "Miembros pueden crear bloques compartidos"
+    on public.shared_calendar_blocks for insert
+    with check (public.is_shared_calendar_member(calendar_id) and auth.uid() = created_by);
+
+drop policy if exists "Miembros pueden actualizar bloques compartidos" on public.shared_calendar_blocks;
+create policy "Miembros pueden actualizar bloques compartidos"
+    on public.shared_calendar_blocks for update
+    using (public.is_shared_calendar_member(calendar_id));
+
+drop policy if exists "Miembros pueden borrar bloques compartidos" on public.shared_calendar_blocks;
+create policy "Miembros pueden borrar bloques compartidos"
+    on public.shared_calendar_blocks for delete
+    using (public.is_shared_calendar_member(calendar_id));
