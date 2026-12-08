@@ -205,9 +205,16 @@ const CalendarView = {
       `;
 
       // Filtrar y renderizar bloques de este día
-      const dayBlocks = this.currentBlocks.filter(b =>
-        b.day === day && (!b.date || b.date === dateKey)
-      );
+      const dayBlocks = this.currentBlocks.filter(b => {
+        if (b.recurrence) {
+          if (!b.startDate || dateKey < b.startDate) return false;
+          if (b.recurrence === 'once') return dateKey === b.startDate;
+          if (b.recurrence === 'weekly') return b.day === day;
+          if (b.recurrence === 'yearly') return dateKey.slice(5) === b.startDate.slice(5);
+          return false;
+        }
+        return b.day === day && (!b.date || b.date === dateKey);
+      });
       dayBlocks.forEach(b => {
         html += this.renderEventBlock(b);
       });
@@ -254,7 +261,9 @@ const CalendarView = {
       ? `<span class="event-owner-tag" title="Añadida por ${creatorName}">${creatorName}</span>`
       : '';
 
-    let typeClass = 'event-base';
+    const safeTitle = window.App?.escapeHtml(block.title) || '';
+    const safeNotes = window.App?.escapeHtml(block.notes) || '';
+    let typeClass = block.type === 'event' ? 'event-custom' : 'event-base';
     let typeBadge = 'Horario Base';
     let iconSvg = `
       <svg class="block-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
@@ -265,7 +274,17 @@ const CalendarView = {
       </svg>
     `;
 
-    if (block.type === 'study') {
+    if (block.type === 'event') {
+      typeBadge = 'Evento';
+      iconSvg = `
+        <svg class="block-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+      `;
+    } else if (block.type === 'study') {
       typeClass = 'event-study';
       typeBadge = 'Estudio';
       iconSvg = `
@@ -301,7 +320,7 @@ const CalendarView = {
       <div class="calendar-event-card ${typeClass} ${creatorClass}"
            style="top: ${topPx}px; height: ${heightPx}px; --creator-color: ${creatorColor};"
            data-id="${block.id}"
-           data-title="${encodeURIComponent(block.title)}"
+           data-title="${encodeURIComponent(block.title || '')}"
            data-time="${block.startTime} - ${block.endTime}"
            data-type="${block.type}"
            data-day="${block.day}"
@@ -309,11 +328,11 @@ const CalendarView = {
         <div class="event-card-content">
           <div class="event-card-header">
             ${iconSvg}
-            <span class="event-title" title="${block.title}">${block.title}</span>
+            <span class="event-title" title="${safeTitle}">${safeTitle}</span>
           </div>
           <div class="event-time-range">${block.startTime} - ${block.endTime}</div>
           ${creatorTag}
-          ${block.notes ? `<div class="event-notes-snippet">${block.notes}</div>` : ''}
+          ${safeNotes ? `<div class="event-notes-snippet">${safeNotes}</div>` : ''}
         </div>
       </div>
     `;

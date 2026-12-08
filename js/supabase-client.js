@@ -228,6 +228,7 @@ const SupabaseService = {
     // Limpieza de datos locales
     localStorage.removeItem('cronosys_schedule');
     localStorage.removeItem('cronosys_tasks');
+    localStorage.removeItem('cronosys_calendar_events');
   },
 
   /**
@@ -403,6 +404,104 @@ const SupabaseService = {
         error: err.message
       };
     }
+  },
+
+  getLocalCalendarEvents() {
+    try {
+      return JSON.parse(localStorage.getItem('cronosys_calendar_events') || '[]');
+    } catch (error) {
+      console.warn('No se pudieron leer los eventos locales:', error);
+      return [];
+    }
+  },
+
+  formatCalendarEvent(row, creatorName = null) {
+    const [year, month, dayOfMonth] = row.start_date.split('-').map(Number);
+    const date = new Date(year, month - 1, dayOfMonth);
+    const days = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+    return {
+      id: row.id,
+      title: row.title,
+      startDate: row.start_date,
+      recurrence: row.recurrence,
+      day: days[date.getDay()],
+      startTime: row.start_time.substring(0, 5),
+      endTime: row.end_time.substring(0, 5),
+      notes: row.notes,
+      type: 'event',
+      createdBy: row.created_by || null,
+      creatorName
+    };
+  },
+
+  async loadCalendarEvents() {
+    if (!this.currentUser || !this.client) {
+      return { success: true, events: this.getLocalCalendarEvents(), isLocal: true };
+    }
+    try {
+      const { data, error } = await this.client
+        .from('calendar_events')
+        .select('*')
+        .eq('user_id', this.currentUser.id)
+        .order('start_date', { ascending: true });
+      if (error) throw error;
+      return {
+        success: true,
+        events: (data || []).map(row => this.formatCalendarEvent(row)),
+        isLocal: false
+      };
+    } catch (error) {
+      console.error('No se pudieron cargar los eventos del horario:', error);
+      return { success: false, events: [], error: error.message };
+    }
+  },
+
+  async saveCalendarEvent(event, calendarId = null) {
+    if (!this.currentUser || !this.client) {
+      if (calendarId) throw new Error('Debes iniciar sesión para editar un calendario compartido');
+      const events = this.getLocalCalendarEvents();
+      events.push(event);
+      localStorage.setItem('cronosys_calendar_events', JSON.stringify(events));
+      return { success: true, event, isLocal: true };
+    }
+
+    const userId = this.currentUser.id;
+    const { data, error } = await this.client
+      .from('calendar_events')
+      .insert({
+        id: event.id,
+        user_id: calendarId ? null : userId,
+        calendar_id: calendarId,
+        created_by: userId,
+        title: event.title,
+        start_date: event.startDate,
+        recurrence: event.recurrence,
+        start_time: `${event.startTime}:00`,
+        end_time: `${event.endTime}:00`,
+        notes: event.notes || null
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return { success: true, event: this.formatCalendarEvent(data), isLocal: false };
+  },
+
+  async deleteCalendarEvent(eventId, calendarId = null) {
+    if (!this.currentUser || !this.client) {
+      if (calendarId) throw new Error('Debes iniciar sesión para editar un calendario compartido');
+      const events = this.getLocalCalendarEvents().filter(event => event.id !== eventId);
+      localStorage.setItem('cronosys_calendar_events', JSON.stringify(events));
+      return { success: true, isLocal: true };
+    }
+
+    let query = this.client.from('calendar_events').delete().eq('id', eventId);
+    query = calendarId
+      ? query.eq('calendar_id', calendarId)
+      : query.eq('user_id', this.currentUser.id);
+    const { error } = await query;
+    if (error) throw error;
+    return { success: true, isLocal: false };
   },
 
   // ==========================================
@@ -736,11 +835,11 @@ const SupabaseService = {
    */
   async loadSharedCalendarData(calendarId) {
     if (!this.currentUser || !this.client) {
-      return { success: false, baseBlocks: [], tasks: [] };
+      return { success: false, baseBlocks: [], tasks: [], events: [] };
     }
 
     try {
-      const [blocksRes, tasksRes, membersRes] = await Promise.all([
+      const [blocksRes, tasksRes, eventsRes, membersRes] = await Promise.all([
         this.client
           .from('shared_calendar_blocks')
           .select('*')
@@ -751,6 +850,11 @@ const SupabaseService = {
           .select('*')
           .eq('calendar_id', calendarId)
           .order('created_at', { ascending: false }),
+        this.client
+          .from('calendar_events')
+          .select('*')
+          .eq('calendar_id', calendarId)
+          .order('start_date', { ascending: true }),
         this.client.rpc('get_shared_calendar_member_profiles', {
           p_calendar_id: calendarId
         })
@@ -758,6 +862,7 @@ const SupabaseService = {
 
       if (blocksRes.error) throw blocksRes.error;
       if (tasksRes.error) throw tasksRes.error;
+      if (eventsRes.error) throw eventsRes.error;
       if (membersRes.error) {
         console.warn('No se pudieron cargar los nombres de los miembros compartidos:', membersRes.error);
       }
@@ -776,7 +881,11 @@ const SupabaseService = {
           title: b.title,
           type: b.block_type,
           color: b.color,
-          notes: b.notes
+          notes: b.notes,
+          createdBy: b.created_by || null,
+          creatorName: b.created_by
+            ? memberNames.get(b.created_by) || `Miembro ${b.created_by.slice(0, 6)}`
+            : null
         }));
 
       const tasks = (tasksRes.data || []).map(t => ({
@@ -796,11 +905,17 @@ const SupabaseService = {
         status: t.status,
         weekStart: t.week_start
       }));
+      const events = (eventsRes.data || []).map(event =>
+        this.formatCalendarEvent(
+          event,
+          memberNames.get(event.created_by) || `Miembro ${event.created_by.slice(0, 6)}`
+        )
+      );
 
-      return { success: true, baseBlocks, tasks };
+      return { success: true, baseBlocks, tasks, events };
     } catch (err) {
       console.error('Error al cargar datos del calendario compartido:', err);
-      return { success: false, baseBlocks: [], tasks: [], error: err.message };
+      return { success: false, baseBlocks: [], tasks: [], events: [], error: err.message };
     }
   },
 

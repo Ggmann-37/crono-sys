@@ -511,6 +511,16 @@
             <span class="btn-text">Añadir Tarea</span>
           </button>
 
+          <button class="btn btn-secondary" id="btnOpenEventModal" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span class="btn-text">Añadir Evento</span>
+          </button>
+
           <button class="btn btn-icon-only" id="btnStartProductTour" type="button" aria-label="Ver tutorial" title="Ver tutorial">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10"></circle>
@@ -581,7 +591,7 @@
             </svg>
           </div>
           <div class="stat-info">
-            <span class="stat-label">Horario Base (Excel)</span>
+            <span class="stat-label">Horario Base</span>
             <span class="stat-value" id="statBaseCount">0 bloques</span>
           </div>
         </div>
@@ -808,6 +818,62 @@
           <button type="submit" class="btn btn-primary" id="btnSubmitTask">
             Guardar en este horario
           </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==============================================================
+       MODAL: AÑADIR EVENTO AL HORARIO BASE
+       ============================================================== -->
+  <div class="modal-overlay" id="eventModal">
+    <div class="modal-container" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Añadir evento al horario base</h3>
+        <button class="modal-close-btn" data-close="eventModal">&times;</button>
+      </div>
+      <form id="eventForm">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="eventTitle">Nombre del evento *</label>
+            <input type="text" id="eventTitle" class="form-input" maxlength="160" placeholder="Ej: Reunión de equipo" required>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="eventDate">Fecha de inicio *</label>
+              <input type="date" id="eventDate" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="eventRecurrence">Repetición</label>
+              <select id="eventRecurrence" class="form-select">
+                <option value="once">Un solo día</option>
+                <option value="weekly">Cada semana</option>
+                <option value="yearly">Cada año (misma fecha)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="eventStartTime">Hora de inicio *</label>
+              <input type="time" id="eventStartTime" class="form-input" value="09:00" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="eventEndTime">Hora de fin *</label>
+              <input type="time" id="eventEndTime" class="form-input" value="10:00" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="eventNotes">Notas</label>
+            <textarea id="eventNotes" class="form-input" rows="2" maxlength="500" placeholder="Detalles opcionales"></textarea>
+          </div>
+          <p class="form-help-text">Los eventos aparecerán en tu horario base. En calendarios compartidos se mostrará el color de quien los creó.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="eventModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar evento</button>
         </div>
       </form>
     </div>

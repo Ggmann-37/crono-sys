@@ -763,6 +763,18 @@ body {
   border-left-color: var(--creator-color);
 }
 
+.calendar-event-card.has-creator.event-base,
+.calendar-event-card.has-creator.event-study,
+.calendar-event-card.has-creator.event-task,
+.calendar-event-card.has-creator.event-break,
+.calendar-event-card.has-creator.event-custom {
+  background: color-mix(in srgb, var(--creator-color) 14%, white);
+  border-top-color: color-mix(in srgb, var(--creator-color) 28%, white);
+  border-right-color: color-mix(in srgb, var(--creator-color) 28%, white);
+  border-bottom-color: color-mix(in srgb, var(--creator-color) 28%, white);
+  color: #0f172a;
+}
+
 .event-card-content {
   display: flex;
   flex-direction: column;
@@ -851,6 +863,15 @@ body {
   border-top: 1px solid #a7f3d0;
   border-right: 1px solid #a7f3d0;
   border-bottom: 1px solid #a7f3d0;
+}
+
+.calendar-event-card.event-custom {
+  background: #f3e8ff;
+  border-left-color: #9333ea;
+  color: #581c87;
+  border-top: 1px solid #e9d5ff;
+  border-right: 1px solid #e9d5ff;
+  border-bottom: 1px solid #e9d5ff;
 }
 
 /* Indicador de Hora Actual */

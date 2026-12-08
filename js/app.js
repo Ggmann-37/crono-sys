@@ -10,6 +10,7 @@ const App = {
     scheduleId: null,
     fileName: null,
     baseBlocks: [],    // Bloques del Excel (Horario Base)
+    calendarEvents: [], // Eventos puntuales y recurrentes del horario base
     taskBlocks: [],    // Bloques asignados a tareas/estudio
     breakBlocks: [],   // Bloques de descanso calculados
     tasks: [],         // Tareas registradas
@@ -21,6 +22,77 @@ const App = {
     pendingConfirmationEmail: '',
     sharedCalendars: [],
     activeSharedCalendar: null // null = calendario personal, objeto = calendario compartido
+  },
+
+  openEventModal() {
+    const dateInput = document.getElementById('eventDate');
+    const today = new Date();
+    if (dateInput) {
+      dateInput.value = CalendarView.formatDate(today);
+    }
+    this.openModal('eventModal');
+  },
+
+  async handleEventFormSubmit(e) {
+    e.preventDefault();
+
+    const title = document.getElementById('eventTitle').value.trim();
+    const startDate = document.getElementById('eventDate').value;
+    const recurrence = document.getElementById('eventRecurrence').value;
+    const startTime = document.getElementById('eventStartTime').value;
+    const endTime = document.getElementById('eventEndTime').value;
+    const notes = document.getElementById('eventNotes').value.trim();
+
+    if (!title || !startDate || !startTime || !endTime) {
+      this.showToast('Completa el título, la fecha y las horas del evento', 'error');
+      return;
+    }
+    if (!['once', 'weekly', 'yearly'].includes(recurrence)) {
+      this.showToast('Selecciona una repetición válida', 'error');
+      return;
+    }
+    if (SmartScheduler.timeToMinutes(endTime) <= SmartScheduler.timeToMinutes(startTime)) {
+      this.showToast('La hora de fin debe ser posterior a la hora de inicio', 'error');
+      return;
+    }
+
+    const [year, month, dayOfMonth] = startDate.split('-').map(Number);
+    const date = new Date(year, month - 1, dayOfMonth);
+    const days = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+    const event = {
+      id: crypto.randomUUID(),
+      title,
+      startDate,
+      recurrence,
+      day: days[date.getDay()],
+      startTime,
+      endTime,
+      notes,
+      type: 'event',
+      createdBy: this.state.activeSharedCalendar ? SupabaseService.currentUser?.id : null,
+      creatorName: this.state.activeSharedCalendar
+        ? (
+          SupabaseService.currentUser?.user_metadata?.full_name ||
+          SupabaseService.currentUser?.email?.split('@')[0] ||
+          `Miembro ${SupabaseService.currentUser?.id?.slice(0, 6)}`
+        )
+        : null
+    };
+
+    try {
+      if (!this.state.isPreviewMode) {
+        await SupabaseService.saveCalendarEvent(event, this.state.activeSharedCalendar?.id || null);
+      }
+      this.state.calendarEvents.push(event);
+      this.updateCalendar();
+      this.updateStats();
+      document.getElementById('eventForm').reset();
+      this.closeModal('eventModal');
+      this.showToast('Evento guardado en el horario base', 'success');
+    } catch (error) {
+      console.error('No se pudo guardar el evento:', error);
+      this.showToast(`No se pudo guardar el evento: ${error.message}`, 'error');
+    }
   },
 
   startProductTourIfNeeded(force = false) {
@@ -725,6 +797,7 @@ const App = {
           this.showToast('Eliminando cuenta y datos...', 'info');
           await SupabaseService.deleteAccount();
           this.state.baseBlocks = [];
+          this.state.calendarEvents = [];
           this.state.taskBlocks = [];
           this.state.breakBlocks = [];
           this.state.tasks = [];
@@ -757,6 +830,16 @@ const App = {
     const taskForm = document.getElementById('taskForm');
     if (taskForm) {
       taskForm.addEventListener('submit', (e) => this.handleTaskFormSubmit(e));
+    }
+
+    const btnOpenEventModal = document.getElementById('btnOpenEventModal');
+    if (btnOpenEventModal) {
+      btnOpenEventModal.addEventListener('click', () => this.openEventModal());
+    }
+
+    const eventForm = document.getElementById('eventForm');
+    if (eventForm) {
+      eventForm.addEventListener('submit', (e) => this.handleEventFormSubmit(e));
     }
 
     ['taskDurationHours', 'taskDurationMinutes', 'taskStartTime'].forEach(id => {
@@ -1181,6 +1264,7 @@ const App = {
 
     const currentOccupied = [
       ...this.state.baseBlocks,
+      ...this.getCalendarEventOccurrences(),
       ...this.state.taskBlocks,
       ...this.state.breakBlocks
     ];
@@ -1291,6 +1375,29 @@ const App = {
       : SmartScheduler.minutesToTime(endMinutes);
   },
 
+  getCalendarEventOccurrences() {
+    const days = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+    const occurrences = [];
+    for (let offset = 0; offset < 7; offset++) {
+      const date = new Date(CalendarView.weekStart);
+      date.setDate(date.getDate() + offset);
+      const dateKey = CalendarView.formatDate(date);
+      const day = days[date.getDay()];
+      this.state.calendarEvents.forEach(event => {
+        if (!event.startDate || dateKey < event.startDate) return;
+        const occurs = event.recurrence === 'once'
+          ? dateKey === event.startDate
+          : event.recurrence === 'weekly'
+            ? day === event.day
+            : event.recurrence === 'yearly'
+              ? dateKey.slice(5) === event.startDate.slice(5)
+              : false;
+        if (occurs) occurrences.push({ ...event, day, date: dateKey });
+      });
+    }
+    return occurrences;
+  },
+
   reorganizeAllTasks(showToastFeedback = true) {
     if (this.state.tasks.length === 0) {
       if (showToastFeedback) this.showToast('No hay tareas registradas para organizar', 'info');
@@ -1299,7 +1406,7 @@ const App = {
 
     const result = SmartScheduler.reorganizeAll(
       this.state.tasks,
-      this.state.baseBlocks,
+      [...this.state.baseBlocks, ...this.getCalendarEventOccurrences()],
       CalendarView.getWeekStartDate()
     );
     const attributionByTask = new Map(this.state.tasks.map(task => [
@@ -1362,6 +1469,13 @@ const App = {
 
     const typeLabels = {
       base: '🏢 Horario Base (Excel)',
+      event: `📅 Evento del horario base · ${
+        block.recurrence === 'weekly'
+          ? 'semanal'
+          : block.recurrence === 'yearly'
+            ? 'anual'
+            : 'un día'
+      }`,
       study: '📚 Tiempo de Estudio',
       task: '💼 Tarea Programada',
       break: '☕ Descanso / Pausa'
@@ -1385,7 +1499,18 @@ const App = {
     const block = this.state.selectedBlock;
     if (!block) return;
 
-    if (block.type === 'base') {
+    if (block.type === 'event') {
+      try {
+        if (!this.state.isPreviewMode) {
+          await SupabaseService.deleteCalendarEvent(block.id, this.state.activeSharedCalendar?.id || null);
+        }
+      } catch (error) {
+        console.error('No se pudo eliminar el evento:', error);
+        this.showToast(`No se pudo eliminar el evento: ${error.message}`, 'error');
+        return;
+      }
+      this.state.calendarEvents = this.state.calendarEvents.filter(event => event.id !== block.id);
+    } else if (block.type === 'base') {
       this.state.baseBlocks = this.state.baseBlocks.filter(b => b.id !== block.id);
       if (!this.state.isPreviewMode && this.state.activeSharedCalendar && block.id && !String(block.id).startsWith('base-')) {
         try {
@@ -1409,6 +1534,7 @@ const App = {
   updateCalendar() {
     const all = [
       ...this.state.baseBlocks,
+      ...this.state.calendarEvents,
       ...this.state.taskBlocks,
       ...this.state.breakBlocks
     ];
@@ -1549,7 +1675,7 @@ const App = {
   updateStats() {
     const statBase = document.getElementById('statBaseCount');
     if (statBase) {
-      statBase.textContent = `${this.state.baseBlocks.length} bloques`;
+      statBase.textContent = `${this.state.baseBlocks.length + this.state.calendarEvents.length} bloques`;
     }
 
     let totalStudyMin = 0;
@@ -1596,6 +1722,7 @@ const App = {
 
   async loadPersonalCalendarData() {
     this.state.baseBlocks = [];
+    this.state.calendarEvents = [];
     this.state.taskBlocks = [];
     this.state.breakBlocks = [];
     this.state.tasks = [];
@@ -1609,6 +1736,8 @@ const App = {
       this.state.fileName = null;
     }
 
+    const eventsRes = await SupabaseService.loadCalendarEvents();
+    this.state.calendarEvents = eventsRes.success ? eventsRes.events : [];
     this.updateScheduleBadgeUI();
 
     const taskRes = await SupabaseService.loadTasks();
@@ -1632,6 +1761,7 @@ const App = {
     if (!cal) return;
 
     this.state.baseBlocks = [];
+    this.state.calendarEvents = [];
     this.state.taskBlocks = [];
     this.state.breakBlocks = [];
     this.state.tasks = [];
@@ -1640,6 +1770,7 @@ const App = {
     const res = await SupabaseService.loadSharedCalendarData(cal.id);
     if (res.success) {
       this.state.baseBlocks = res.baseBlocks || [];
+      this.state.calendarEvents = res.events || [];
       this.state.tasks = (res.tasks || []).map(task => ({
         ...task,
         weekStart: task.weekStart || CalendarView.getWeekStartDate()

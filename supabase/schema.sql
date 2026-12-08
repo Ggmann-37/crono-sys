@@ -230,12 +230,31 @@ create table if not exists public.shared_calendar_blocks (
     created_at timestamptz default now() not null
 );
 
+-- Eventos del horario base: pueden ser personales o pertenecer a un calendario compartido.
+create table if not exists public.calendar_events (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid references auth.users(id) on delete cascade,
+    calendar_id uuid references public.shared_calendars(id) on delete cascade,
+    created_by uuid not null references auth.users(id) on delete cascade,
+    title text not null,
+    start_date date not null,
+    recurrence text not null default 'once' check (recurrence in ('once', 'weekly', 'yearly')),
+    start_time time not null,
+    end_time time not null,
+    notes text,
+    created_at timestamptz default now() not null,
+    check (num_nonnulls(user_id, calendar_id) = 1),
+    check (end_time > start_time)
+);
+
 create index if not exists idx_shared_calendars_owner on public.shared_calendars(owner_id);
 create index if not exists idx_shared_calendars_code on public.shared_calendars(join_code);
 create index if not exists idx_shared_members_user on public.shared_calendar_members(user_id);
 create index if not exists idx_shared_members_cal on public.shared_calendar_members(calendar_id);
 create index if not exists idx_shared_blocks_cal on public.shared_calendar_blocks(calendar_id);
 create index if not exists idx_shared_tasks_cal on public.shared_calendar_tasks(calendar_id);
+create index if not exists idx_calendar_events_user_date on public.calendar_events(user_id, start_date);
+create index if not exists idx_calendar_events_shared_date on public.calendar_events(calendar_id, start_date);
 
 -- Función auxiliar para evitar recursión en RLS
 create or replace function public.is_shared_calendar_member(p_calendar_id uuid)
@@ -364,6 +383,7 @@ alter table public.shared_calendars enable row level security;
 alter table public.shared_calendar_members enable row level security;
 alter table public.shared_calendar_tasks enable row level security;
 alter table public.shared_calendar_blocks enable row level security;
+alter table public.calendar_events enable row level security;
 
 -- Políticas para shared_calendars
 drop policy if exists "Miembros pueden ver calendarios compartidos" on public.shared_calendars;
@@ -456,6 +476,49 @@ create policy "Miembros pueden borrar bloques compartidos"
     on public.shared_calendar_blocks for delete
     using (public.is_shared_calendar_member(calendar_id));
 
+-- Políticas de eventos personales y compartidos
+drop policy if exists "Usuarios y miembros pueden ver eventos" on public.calendar_events;
+create policy "Usuarios y miembros pueden ver eventos"
+    on public.calendar_events for select
+    using (
+        (user_id = auth.uid() and calendar_id is null)
+        or (calendar_id is not null and public.is_shared_calendar_member(calendar_id))
+    );
+
+drop policy if exists "Usuarios y miembros pueden crear eventos" on public.calendar_events;
+create policy "Usuarios y miembros pueden crear eventos"
+    on public.calendar_events for insert
+    with check (
+        created_by = auth.uid()
+        and (
+            (user_id = auth.uid() and calendar_id is null)
+            or (user_id is null and calendar_id is not null and public.is_shared_calendar_member(calendar_id))
+        )
+    );
+
+drop policy if exists "Usuarios y miembros pueden actualizar eventos" on public.calendar_events;
+create policy "Usuarios y miembros pueden actualizar eventos"
+    on public.calendar_events for update
+    using (
+        (user_id = auth.uid() and calendar_id is null)
+        or (calendar_id is not null and public.is_shared_calendar_member(calendar_id))
+    )
+    with check (
+        created_by = auth.uid()
+        and (
+            (user_id = auth.uid() and calendar_id is null)
+            or (user_id is null and calendar_id is not null and public.is_shared_calendar_member(calendar_id))
+        )
+    );
+
+drop policy if exists "Usuarios y miembros pueden borrar eventos" on public.calendar_events;
+create policy "Usuarios y miembros pueden borrar eventos"
+    on public.calendar_events for delete
+    using (
+        (user_id = auth.uid() and calendar_id is null)
+        or (calendar_id is not null and public.is_shared_calendar_member(calendar_id))
+    );
+
 -- Notifica a los miembros cuando cambian tareas o bloques compartidos
 create or replace function public.touch_shared_calendar_after_change()
 returns trigger as $$
@@ -495,6 +558,11 @@ create trigger shared_calendar_tasks_notify
 drop trigger if exists shared_calendar_blocks_notify on public.shared_calendar_blocks;
 create trigger shared_calendar_blocks_notify
     after insert or update or delete on public.shared_calendar_blocks
+    for each row execute function public.touch_shared_calendar_after_change();
+
+drop trigger if exists shared_calendar_events_notify on public.calendar_events;
+create trigger shared_calendar_events_notify
+    after insert or update or delete on public.calendar_events
     for each row execute function public.touch_shared_calendar_after_change();
 
 do $$
