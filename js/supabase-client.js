@@ -594,25 +594,22 @@ const SupabaseService = {
       throw new Error('Debes iniciar sesión para crear un calendario compartido');
     }
 
-    const userId = this.currentUser.id;
     let createdCalendar = null;
 
     // Reintentar hasta encontrar un join_code único si hubiera colisión
     for (let attempt = 0; attempt < 5; attempt++) {
       const joinCode = this.generateJoinCode();
-      const { data, error } = await this.client
-        .from('shared_calendars')
-        .insert({
-          owner_id: userId,
-          title: title.trim(),
-          file_name: fileName,
-          join_code: joinCode
-        })
-        .select()
-        .single();
+      const { data, error } = await this.client.rpc('create_shared_calendar', {
+        p_title: title.trim(),
+        p_file_name: fileName,
+        p_join_code: joinCode
+      });
 
       if (!error) {
-        createdCalendar = data;
+        createdCalendar = Array.isArray(data) ? data[0] : data;
+        if (!createdCalendar) {
+          throw new Error('Supabase no devolvió el calendario creado');
+        }
         break;
       }
       // 23505 = unique_violation en PostgreSQL
@@ -623,19 +620,6 @@ const SupabaseService = {
 
     if (!createdCalendar) {
       throw new Error('No se pudo generar un código único. Inténtalo de nuevo.');
-    }
-
-    // Registrar al creador como miembro 'owner'
-    const { error: memberError } = await this.client
-      .from('shared_calendar_members')
-      .insert({
-        calendar_id: createdCalendar.id,
-        user_id: userId,
-        role: 'owner'
-      });
-
-    if (memberError) {
-      console.warn('No se pudo registrar miembro owner:', memberError);
     }
 
     // Si se desea copiar el horario base actual al crearlo

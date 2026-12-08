@@ -24,10 +24,11 @@ El script creará automáticamente:
 - **`schedules`**: Tabla para guardar los horarios importados desde Excel.
 - **`tasks`**: Tabla para las tareas y tiempos de estudio organizados.
 - **`schedule_blocks`**: Tabla para los bloques interactivos visibles en el calendario estilo Outlook/Teams.
+- **Calendarios compartidos**: Tablas con RLS y funciones seguras para crear y unirse a calendarios.
 - **Políticas RLS**: Cada tabla tendrá `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;` y políticas estrictas vinculadas a `auth.uid() = user_id`.
 - **Triggers**: Creación automática del perfil al registrar un nuevo usuario con Supabase Auth.
 
-La columna `tasks.week_start` guarda el lunes de la semana a la que pertenece cada tarea. Si la base de datos ya estaba configurada, vuelve a ejecutar el script para añadirla sin borrar los datos existentes.
+La columna `tasks.week_start` guarda el lunes de la semana a la que pertenece cada tarea. Si la base de datos ya estaba configurada, ejecuta [`supabase/migrations/001_create_shared_calendar_rpc.sql`](./migrations/001_create_shared_calendar_rpc.sql) en el editor SQL para habilitar la creación segura de horarios compartidos. No es necesario volver a ejecutar el esquema completo.
 
 ---
 
