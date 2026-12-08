@@ -17,7 +17,9 @@ const App = {
     authMode: 'signup',     // 'signup' o 'login'
     isPreviewMode: false,   // Si es true, no guarda en la nube
     productTourPending: false,
-    pendingConfirmationEmail: ''
+    pendingConfirmationEmail: '',
+    sharedCalendars: [],
+    activeSharedCalendar: null // null = calendario personal, objeto = calendario compartido
   },
 
   startProductTourIfNeeded(force = false) {
@@ -61,6 +63,7 @@ const App = {
     // 1. Inicializar Supabase
     SupabaseService.init();
     this.initTurnstile();
+    this.capturePendingJoinCode();
 
     // 2. Inicializar Calendario estilo Outlook/Teams
     const calendarContainer = document.getElementById('calendarMainContainer');
@@ -806,6 +809,41 @@ const App = {
       btnDeleteBlock.addEventListener('click', () => this.deleteSelectedBlock());
     }
 
+    // --- CALENDARIOS COMPARTIDOS ---
+    const btnOpenShared = document.getElementById('btnOpenSharedCalendarsModal');
+    if (btnOpenShared) {
+      btnOpenShared.addEventListener('click', () => this.openSharedCalendarsModal());
+    }
+
+    const calendarSelector = document.getElementById('calendarSelector');
+    if (calendarSelector) {
+      calendarSelector.addEventListener('change', (e) => {
+        this.switchCalendar(e.target.value);
+      });
+    }
+
+    const activeJoinBadge = document.getElementById('activeJoinCodeBadge');
+    if (activeJoinBadge) {
+      activeJoinBadge.addEventListener('click', () => {
+        if (this.state.activeSharedCalendar?.joinCode) {
+          this.copyTextToClipboard(
+            this.state.activeSharedCalendar.joinCode,
+            `Código copiado: ${this.state.activeSharedCalendar.joinCode}`
+          );
+        }
+      });
+    }
+
+    const formCreateShared = document.getElementById('formCreateSharedCalendar');
+    if (formCreateShared) {
+      formCreateShared.addEventListener('submit', (e) => this.handleCreateSharedCalendar(e));
+    }
+
+    const formJoinShared = document.getElementById('formJoinSharedCalendar');
+    if (formJoinShared) {
+      formJoinShared.addEventListener('submit', (e) => this.handleJoinSharedCalendar(e));
+    }
+
     // Botón de Cerrar Sesión
     const btnSignOut = document.getElementById('btnSignOut');
     if (btnSignOut) {
@@ -1043,14 +1081,23 @@ const App = {
 
     // Solo guardar de forma permanente si NO estamos en vista previa
     if (!this.state.isPreviewMode) {
-      const saveRes = await SupabaseService.saveSchedule(
-        'Horario Base Semanal',
-        result.fileName,
-        result.blocks
-      );
+      if (this.state.activeSharedCalendar) {
+        await SupabaseService.saveSharedCalendarBaseBlocks(
+          this.state.activeSharedCalendar.id,
+          result.blocks,
+          result.fileName
+        );
+        this.state.activeSharedCalendar.fileName = result.fileName;
+      } else {
+        const saveRes = await SupabaseService.saveSchedule(
+          'Horario Base Semanal',
+          result.fileName,
+          result.blocks
+        );
 
-      if (saveRes.schedule && saveRes.schedule.id) {
-        this.state.scheduleId = saveRes.schedule.id;
+        if (saveRes.schedule && saveRes.schedule.id) {
+          this.state.scheduleId = saveRes.schedule.id;
+        }
       }
     }
 
@@ -1143,7 +1190,17 @@ const App = {
 
     // Solo guardar en Supabase/Local si NO es preview
     if (!this.state.isPreviewMode) {
-      await SupabaseService.saveTask(newTask);
+      if (this.state.activeSharedCalendar) {
+        const saved = await SupabaseService.saveSharedCalendarTask(this.state.activeSharedCalendar.id, newTask);
+        if (saved?.task?.id) {
+          const oldId = newTask.id;
+          newTask.id = saved.task.id;
+          this.state.taskBlocks.forEach(b => { if (b.taskId === oldId) b.taskId = newTask.id; });
+          this.state.breakBlocks.forEach(b => { if (b.taskId === oldId) b.taskId = newTask.id; });
+        }
+      } else {
+        await SupabaseService.saveTask(newTask);
+      }
     }
 
     this.updateCalendar();
@@ -1254,12 +1311,19 @@ const App = {
     this.openModal('blockDetailModal');
   },
 
-  deleteSelectedBlock() {
+  async deleteSelectedBlock() {
     const block = this.state.selectedBlock;
     if (!block) return;
 
     if (block.type === 'base') {
       this.state.baseBlocks = this.state.baseBlocks.filter(b => b.id !== block.id);
+      if (!this.state.isPreviewMode && this.state.activeSharedCalendar && block.id && !String(block.id).startsWith('base-')) {
+        try {
+          await SupabaseService.deleteSharedCalendarBlock(this.state.activeSharedCalendar.id, block.id);
+        } catch (err) {
+          console.warn('No se pudo eliminar bloque compartido:', err);
+        }
+      }
     } else if (block.type === 'study' || block.type === 'task') {
       this.state.taskBlocks = this.state.taskBlocks.filter(b => b.id !== block.id);
     } else if (block.type === 'break') {
@@ -1390,7 +1454,11 @@ const App = {
     this.state.breakBlocks = this.state.breakBlocks.filter(b => b.taskId !== taskId);
 
     if (!this.state.isPreviewMode) {
-      await SupabaseService.deleteTask(taskId);
+      if (this.state.activeSharedCalendar) {
+        await SupabaseService.deleteSharedCalendarTask(this.state.activeSharedCalendar.id, taskId);
+      } else {
+        await SupabaseService.deleteTask(taskId);
+      }
     }
 
     this.updateCalendar();
@@ -1427,19 +1495,40 @@ const App = {
   },
 
   async loadInitialData() {
+    if (!this.state.isPreviewMode && SupabaseService.currentUser) {
+      const sharedRes = await SupabaseService.loadSharedCalendars();
+      this.state.sharedCalendars = sharedRes.success ? sharedRes.calendars : [];
+      this.renderCalendarSelector();
+      await this.processPendingJoinCode();
+    } else {
+      this.state.sharedCalendars = [];
+      this.state.activeSharedCalendar = null;
+      this.renderCalendarSelector();
+    }
+
+    if (this.state.activeSharedCalendar) {
+      await this.loadActiveSharedCalendarData();
+    } else {
+      await this.loadPersonalCalendarData();
+    }
+  },
+
+  async loadPersonalCalendarData() {
+    this.state.baseBlocks = [];
+    this.state.taskBlocks = [];
+    this.state.breakBlocks = [];
+    this.state.tasks = [];
+
     const schedRes = await SupabaseService.loadActiveSchedule();
     if (schedRes.success && schedRes.data) {
       this.state.scheduleId = schedRes.data.id;
       this.state.fileName = schedRes.data.fileName || 'Horario Activo';
       this.state.baseBlocks = (schedRes.data.blocks || []).filter(b => b.type === 'base');
-
-      const badge = document.getElementById('scheduleFileBadge');
-      if (badge && this.state.fileName) {
-        badge.textContent = this.state.fileName;
-        badge.style.background = '#dcfce7';
-        badge.style.color = '#15803d';
-      }
+    } else {
+      this.state.fileName = null;
     }
+
+    this.updateScheduleBadgeUI();
 
     const taskRes = await SupabaseService.loadTasks();
     if (taskRes.success && taskRes.tasks) {
@@ -1455,6 +1544,298 @@ const App = {
     this.updateCalendar();
     this.renderTaskCards();
     this.updateStats();
+  },
+
+  async loadActiveSharedCalendarData() {
+    const cal = this.state.activeSharedCalendar;
+    if (!cal) return;
+
+    this.state.baseBlocks = [];
+    this.state.taskBlocks = [];
+    this.state.breakBlocks = [];
+    this.state.tasks = [];
+    this.state.fileName = cal.fileName || null;
+
+    const res = await SupabaseService.loadSharedCalendarData(cal.id);
+    if (res.success) {
+      this.state.baseBlocks = res.baseBlocks || [];
+      this.state.tasks = (res.tasks || []).map(task => ({
+        ...task,
+        weekStart: task.weekStart || CalendarView.getWeekStartDate()
+      }));
+      if (this.state.tasks.length > 0) {
+        this.reorganizeAllTasks(false);
+      }
+    }
+
+    this.updateScheduleBadgeUI();
+    this.updateCalendar();
+    this.renderTaskCards();
+    this.updateStats();
+  },
+
+  updateScheduleBadgeUI() {
+    const badge = document.getElementById('scheduleFileBadge');
+    const joinBadge = document.getElementById('activeJoinCodeBadge');
+    const calTitle = document.getElementById('calendarTitle');
+
+    if (this.state.activeSharedCalendar) {
+      if (calTitle) calTitle.textContent = this.state.activeSharedCalendar.title;
+      if (joinBadge) {
+        joinBadge.style.display = 'inline-flex';
+        joinBadge.textContent = `Código: ${this.state.activeSharedCalendar.joinCode}`;
+      }
+      if (badge) {
+        badge.textContent = this.state.fileName || 'Calendario compartido';
+        badge.style.background = '#e0f2fe';
+        badge.style.color = '#0369a1';
+      }
+    } else {
+      if (calTitle) calTitle.textContent = 'Horario Semanal';
+      if (joinBadge) joinBadge.style.display = 'none';
+      if (badge) {
+        if (this.state.fileName) {
+          badge.textContent = this.state.fileName;
+          badge.style.background = '#dcfce7';
+          badge.style.color = '#15803d';
+        } else {
+          badge.textContent = 'Sin archivo cargado';
+          badge.style.background = '';
+          badge.style.color = '';
+        }
+      }
+    }
+  },
+
+  // ==========================================
+  // CALENDARIOS COMPARTIDOS (UI Y CÓDIGO ÚNICO)
+  // ==========================================
+
+  capturePendingJoinCode() {
+    const params = new URLSearchParams(window.location.search);
+    const joinCode = params.get('join');
+    if (joinCode && joinCode.trim()) {
+      sessionStorage.setItem('cronosys_pending_join_code', joinCode.trim().toUpperCase());
+      params.delete('join');
+      const remaining = params.toString();
+      const nextUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  },
+
+  async processPendingJoinCode() {
+    const pendingCode = sessionStorage.getItem('cronosys_pending_join_code');
+    if (!pendingCode || !SupabaseService.currentUser) return;
+    sessionStorage.removeItem('cronosys_pending_join_code');
+
+    try {
+      const joined = await SupabaseService.joinSharedCalendarByCode(pendingCode);
+      const sharedRes = await SupabaseService.loadSharedCalendars();
+      this.state.sharedCalendars = sharedRes.success ? sharedRes.calendars : [];
+      this.state.activeSharedCalendar = this.state.sharedCalendars.find(c => c.id === joined.id) || joined;
+      this.renderCalendarSelector();
+      this.showToast(`Te has unido a "${joined.title}"`, 'success');
+    } catch (err) {
+      this.showToast(err.message || 'No se pudo unir al calendario compartido', 'error');
+    }
+  },
+
+  renderCalendarSelector() {
+    const selector = document.getElementById('calendarSelector');
+    if (!selector) return;
+
+    selector.innerHTML = '<option value="personal">📅 Mi Horario Personal</option>';
+    this.state.sharedCalendars.forEach(cal => {
+      const opt = document.createElement('option');
+      opt.value = cal.id;
+      opt.textContent = `👥 ${cal.title} (${cal.joinCode})`;
+      selector.appendChild(opt);
+    });
+
+    selector.value = this.state.activeSharedCalendar ? this.state.activeSharedCalendar.id : 'personal';
+  },
+
+  async switchCalendar(targetValue) {
+    if (targetValue === 'personal') {
+      this.state.activeSharedCalendar = null;
+      await this.loadPersonalCalendarData();
+    } else {
+      const found = this.state.sharedCalendars.find(c => c.id === targetValue);
+      if (!found) return;
+      this.state.activeSharedCalendar = found;
+      await this.loadActiveSharedCalendarData();
+    }
+    this.renderCalendarSelector();
+  },
+
+  openSharedCalendarsModal() {
+    const authNotice = document.getElementById('sharedAuthNotice');
+    const isLogged = Boolean(SupabaseService.currentUser && !this.state.isPreviewMode);
+    if (authNotice) {
+      authNotice.style.display = isLogged ? 'none' : 'block';
+    }
+    this.renderSharedCalendarsList();
+    this.openModal('sharedCalendarsModal');
+  },
+
+  renderSharedCalendarsList() {
+    const listEl = document.getElementById('sharedCalendarsList');
+    if (!listEl) return;
+
+    if (!this.state.sharedCalendars || this.state.sharedCalendars.length === 0) {
+      listEl.innerHTML = '<div class="shared-empty-msg">No tienes calendarios compartidos todavía.</div>';
+      return;
+    }
+
+    listEl.innerHTML = '';
+    this.state.sharedCalendars.forEach(cal => {
+      const isActive = this.state.activeSharedCalendar?.id === cal.id;
+      const item = document.createElement('div');
+      item.className = `shared-cal-item${isActive ? ' is-active' : ''}`;
+
+      item.innerHTML = `
+        <div class="shared-cal-info">
+          <div class="shared-cal-title">
+            <span>${this.escapeHtml(cal.title)}</span>
+            <span class="shared-role-tag">${cal.isOwner ? 'Propietario' : 'Miembro'}</span>
+          </div>
+          <div class="shared-cal-code-row">
+            <span>Código:</span>
+            <span class="shared-cal-code-pill">${this.escapeHtml(cal.joinCode)}</span>
+          </div>
+        </div>
+        <div class="shared-cal-actions">
+          <button type="button" class="btn btn-secondary btn-xs btn-copy-code">Copiar código</button>
+          <button type="button" class="btn btn-secondary btn-xs btn-copy-link">Copiar enlace</button>
+          <button type="button" class="btn btn-primary btn-xs btn-open-shared">${isActive ? 'Abierto' : 'Abrir'}</button>
+          <button type="button" class="btn btn-secondary btn-xs btn-remove-shared" style="color: #dc2626;">${cal.isOwner ? 'Eliminar' : 'Salir'}</button>
+        </div>
+      `;
+
+      item.querySelector('.btn-copy-code').addEventListener('click', () => {
+        this.copyTextToClipboard(cal.joinCode, `Código copiado: ${cal.joinCode}`);
+      });
+
+      item.querySelector('.btn-copy-link').addEventListener('click', () => {
+        const joinUrl = this.buildSharedJoinLink(cal.joinCode);
+        this.copyTextToClipboard(joinUrl, 'Enlace de invitación copiado');
+      });
+
+      item.querySelector('.btn-open-shared').addEventListener('click', async () => {
+        await this.switchCalendar(cal.id);
+        this.closeModal('sharedCalendarsModal');
+        this.showToast(`Mostrando calendario "${cal.title}"`, 'info');
+      });
+
+      item.querySelector('.btn-remove-shared').addEventListener('click', async () => {
+        const confirmMsg = cal.isOwner
+          ? `¿Eliminar el calendario compartido "${cal.title}" para todos los miembros?`
+          : `¿Salir del calendario compartido "${cal.title}"?`;
+        if (!confirm(confirmMsg)) return;
+
+        try {
+          await SupabaseService.leaveOrDeleteSharedCalendar(cal.id, cal.isOwner);
+          this.state.sharedCalendars = this.state.sharedCalendars.filter(c => c.id !== cal.id);
+          if (this.state.activeSharedCalendar?.id === cal.id) {
+            this.state.activeSharedCalendar = null;
+            await this.loadPersonalCalendarData();
+          }
+          this.renderCalendarSelector();
+          this.renderSharedCalendarsList();
+          this.showToast(cal.isOwner ? 'Calendario eliminado' : 'Has salido del calendario', 'info');
+        } catch (err) {
+          this.showToast(err.message || 'Error al actualizar calendario', 'error');
+        }
+      });
+
+      listEl.appendChild(item);
+    });
+  },
+
+  async handleCreateSharedCalendar(e) {
+    e.preventDefault();
+    if (!SupabaseService.currentUser || this.state.isPreviewMode) {
+      this.showToast('Inicia sesión para crear un calendario compartido', 'error');
+      return;
+    }
+
+    const titleInput = document.getElementById('inputSharedCalendarTitle');
+    const copyCheck = document.getElementById('checkboxCopyCurrentBase');
+    const title = titleInput ? titleInput.value.trim() : '';
+    if (!title) return;
+
+    try {
+      const initialBlocks = (copyCheck && copyCheck.checked) ? this.state.baseBlocks : [];
+      const initialFile = (copyCheck && copyCheck.checked) ? this.state.fileName : null;
+      const created = await SupabaseService.createSharedCalendar(title, initialBlocks, initialFile);
+
+      this.state.sharedCalendars.unshift(created);
+      this.state.activeSharedCalendar = created;
+      this.renderCalendarSelector();
+      this.renderSharedCalendarsList();
+      await this.loadActiveSharedCalendarData();
+
+      if (titleInput) titleInput.value = '';
+      if (copyCheck) copyCheck.checked = false;
+      this.showToast(`Calendario "${created.title}" creado. Código: ${created.joinCode}`, 'success');
+    } catch (err) {
+      this.showToast(err.message || 'No se pudo crear el calendario compartido', 'error');
+    }
+  },
+
+  async handleJoinSharedCalendar(e) {
+    e.preventDefault();
+    if (!SupabaseService.currentUser || this.state.isPreviewMode) {
+      this.showToast('Inicia sesión para unirte a un calendario compartido', 'error');
+      return;
+    }
+
+    const codeInput = document.getElementById('inputJoinCalendarCode');
+    const code = codeInput ? codeInput.value.trim().toUpperCase() : '';
+    if (!code) return;
+
+    try {
+      const joined = await SupabaseService.joinSharedCalendarByCode(code);
+      const sharedRes = await SupabaseService.loadSharedCalendars();
+      this.state.sharedCalendars = sharedRes.success ? sharedRes.calendars : [];
+      this.state.activeSharedCalendar = this.state.sharedCalendars.find(c => c.id === joined.id) || joined;
+
+      this.renderCalendarSelector();
+      this.renderSharedCalendarsList();
+      await this.loadActiveSharedCalendarData();
+
+      if (codeInput) codeInput.value = '';
+      this.closeModal('sharedCalendarsModal');
+      this.showToast(`Te has unido a "${joined.title}"`, 'success');
+    } catch (err) {
+      this.showToast(err.message || 'Código no válido o error al unirse', 'error');
+    }
+  },
+
+  buildSharedJoinLink(joinCode) {
+    const baseHref = window.self !== window.top ? window.top.location.href : window.location.href;
+    const url = new URL(baseHref);
+    url.search = `?join=${encodeURIComponent(joinCode)}`;
+    url.hash = '';
+    return url.toString();
+  },
+
+  async copyTextToClipboard(text, successMessage) {
+    try {
+      await navigator.clipboard.writeText(text);
+      this.showToast(successMessage, 'success');
+    } catch (err) {
+      this.showToast(`Código: ${text}`, 'info');
+    }
+  },
+
+  escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   },
 
   // ==========================================
