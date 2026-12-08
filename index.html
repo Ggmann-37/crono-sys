@@ -641,10 +641,23 @@
       <div class="calendar-controls-bar">
         <div class="calendar-title-group">
           <h2 class="current-view-title" id="calendarTitle">Horario Semanal</h2>
+          <select id="calendarSelector" class="calendar-selector-select" title="Cambiar entre tu horario personal y calendarios compartidos" aria-label="Seleccionar calendario">
+            <option value="personal">📅 Mi Horario Personal</option>
+          </select>
           <span class="active-schedule-badge" id="scheduleFileBadge">Sin archivo cargado</span>
+          <button type="button" class="join-code-badge" id="activeJoinCodeBadge" style="display: none;" title="Haz clic para copiar el código de unión"></button>
         </div>
 
         <div class="control-buttons-group">
+          <button class="btn btn-light-blue" id="btnOpenSharedCalendarsModal" type="button" title="Crear o unirse a un calendario compartido">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span class="btn-text">Compartidos</span>
+          </button>
           <div class="calendar-week-navigation" aria-label="Navegar por semanas">
             <button class="btn btn-icon-only" id="btnPreviousWeek" type="button" aria-label="Semana anterior" title="Semana anterior">&lsaquo;</button>
             <span id="calendarWeekLabel" aria-live="polite"></span>
@@ -908,6 +921,63 @@
   <!-- ==============================================================
        MODALES DE GESTIÓN DE CUENTA (CONTRASEÑA, EMAIL, ELIMINAR)
        ============================================================== -->
+  <!-- ==============================================================
+       MODAL: CALENDARIOS COMPARTIDOS (CÓDIGO DE UNIÓN ÚNICO)
+       ============================================================== -->
+  <div class="modal-overlay" id="sharedCalendarsModal">
+    <div class="modal-container" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 class="modal-title">👥 Calendarios Compartidos</h3>
+        <button class="modal-close-btn" data-close="sharedCalendarsModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="sharedAuthNotice" style="display: none; background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-md); padding: 0.85rem 1rem; font-size: 0.85rem; color: #92400e;">
+          Inicia sesión en tu cuenta para crear calendarios compartidos o unirte mediante código con otros usuarios.
+        </div>
+
+        <div class="shared-forms-grid">
+          <!-- Crear calendario compartido -->
+          <form id="formCreateSharedCalendar" class="shared-action-card">
+            <h4 class="shared-card-heading">Crear calendario compartido</h4>
+            <p class="shared-card-sub">Genera un código único para invitar a compañeros o amigos.</p>
+            <div class="form-group">
+              <input type="text" id="inputSharedCalendarTitle" class="form-input" placeholder="Ej: Grupo Estudio Física" required maxlength="60">
+            </div>
+            <label class="shared-checkbox-row">
+              <input type="checkbox" id="checkboxCopyCurrentBase">
+              <span>Copiar mi horario base actual</span>
+            </label>
+            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">
+              Crear y generar código
+            </button>
+          </form>
+
+          <!-- Unirse mediante código -->
+          <form id="formJoinSharedCalendar" class="shared-action-card">
+            <h4 class="shared-card-heading">Unirse con código</h4>
+            <p class="shared-card-sub">Introduce el código único que te hayan compartido.</p>
+            <div class="form-group">
+              <input type="text" id="inputJoinCalendarCode" class="form-input" placeholder="Ej: CRONO-A7B9X2" required style="text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700;">
+            </div>
+            <button type="submit" class="btn btn-light-blue" style="width: 100%; justify-content: center; margin-top: auto;">
+              Unirse al calendario
+            </button>
+          </form>
+        </div>
+
+        <div class="shared-list-section">
+          <h4 class="shared-card-heading" style="margin-bottom: 0.5rem;">Mis calendarios compartidos</h4>
+          <div id="sharedCalendarsList" class="shared-calendars-list">
+            <div class="shared-empty-msg">No tienes calendarios compartidos todavía.</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="sharedCalendarsModal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: CAMBIAR CONTRASEÑA -->
   <div class="modal-overlay" id="modalChangePassword">
     <div class="modal-container">
