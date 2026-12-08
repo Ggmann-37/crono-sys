@@ -212,6 +212,8 @@ const SupabaseService = {
     if (this.currentUser && this.client) {
       const userId = this.currentUser.id;
       try {
+        await this.client.from('shared_calendar_members').delete().eq('user_id', userId);
+        await this.client.from('shared_calendars').delete().eq('owner_id', userId);
         await this.client.from('tasks').delete().eq('user_id', userId);
         await this.client.from('schedule_blocks').delete().eq('user_id', userId);
         await this.client.from('schedules').delete().eq('user_id', userId);
@@ -532,6 +534,344 @@ const SupabaseService = {
     } catch (e) {
       return [];
     }
+  },
+
+  // ==========================================
+  // CALENDARIOS COMPARTIDOS (CÓDIGO ÚNICO + RLS)
+  // ==========================================
+
+  /**
+   * Genera un código alfanumérico corto y único (ej. CRONO-7K9P)
+   */
+  generateJoinCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let suffix = '';
+    for (let i = 0; i < 6; i++) {
+      suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return `CRONO-${suffix}`;
+  },
+
+  /**
+   * Carga todos los calendarios compartidos en los que participa el usuario
+   */
+  async loadSharedCalendars() {
+    if (!this.currentUser || !this.client) {
+      return { success: true, calendars: [] };
+    }
+
+    try {
+      const userId = this.currentUser.id;
+      const { data: calendars, error } = await this.client
+        .from('shared_calendars')
+        .select('id, owner_id, title, file_name, join_code, created_at')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      const list = (calendars || []).map(cal => ({
+        id: cal.id,
+        ownerId: cal.owner_id,
+        title: cal.title,
+        fileName: cal.file_name,
+        joinCode: cal.join_code,
+        isOwner: cal.owner_id === userId,
+        createdAt: cal.created_at
+      }));
+
+      return { success: true, calendars: list };
+    } catch (err) {
+      console.warn('Error al cargar calendarios compartidos:', err);
+      return { success: false, calendars: [], error: err.message };
+    }
+  },
+
+  /**
+   * Crea un nuevo calendario compartido con código único y registra al creador como owner
+   */
+  async createSharedCalendar(title, initialBaseBlocks = [], fileName = null) {
+    if (!this.currentUser || !this.client) {
+      throw new Error('Debes iniciar sesión para crear un calendario compartido');
+    }
+
+    const userId = this.currentUser.id;
+    let createdCalendar = null;
+
+    // Reintentar hasta encontrar un join_code único si hubiera colisión
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const joinCode = this.generateJoinCode();
+      const { data, error } = await this.client
+        .from('shared_calendars')
+        .insert({
+          owner_id: userId,
+          title: title.trim(),
+          file_name: fileName,
+          join_code: joinCode
+        })
+        .select()
+        .single();
+
+      if (!error) {
+        createdCalendar = data;
+        break;
+      }
+      // 23505 = unique_violation en PostgreSQL
+      if (error.code !== '23505') {
+        throw error;
+      }
+    }
+
+    if (!createdCalendar) {
+      throw new Error('No se pudo generar un código único. Inténtalo de nuevo.');
+    }
+
+    // Registrar al creador como miembro 'owner'
+    const { error: memberError } = await this.client
+      .from('shared_calendar_members')
+      .insert({
+        calendar_id: createdCalendar.id,
+        user_id: userId,
+        role: 'owner'
+      });
+
+    if (memberError) {
+      console.warn('No se pudo registrar miembro owner:', memberError);
+    }
+
+    // Si se desea copiar el horario base actual al crearlo
+    if (Array.isArray(initialBaseBlocks) && initialBaseBlocks.length > 0) {
+      await this.saveSharedCalendarBaseBlocks(createdCalendar.id, initialBaseBlocks, fileName);
+    }
+
+    return {
+      id: createdCalendar.id,
+      ownerId: createdCalendar.owner_id,
+      title: createdCalendar.title,
+      fileName: createdCalendar.file_name,
+      joinCode: createdCalendar.join_code,
+      isOwner: true,
+      createdAt: createdCalendar.created_at
+    };
+  },
+
+  /**
+   * Une al usuario actual a un calendario compartido usando su código único
+   */
+  async joinSharedCalendarByCode(code) {
+    if (!this.currentUser || !this.client) {
+      throw new Error('Debes iniciar sesión para unirte a un calendario compartido');
+    }
+
+    const cleanCode = String(code || '').trim().toUpperCase();
+    if (!cleanCode) {
+      throw new Error('Introduce un código de unión válido');
+    }
+
+    const { data, error } = await this.client
+      .rpc('join_shared_calendar', { p_code: cleanCode });
+
+    if (error) throw error;
+
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) {
+      throw new Error('Código de calendario no válido o no encontrado');
+    }
+
+    return {
+      id: row.id,
+      ownerId: row.owner_id,
+      title: row.title,
+      fileName: row.file_name,
+      joinCode: row.join_code,
+      isOwner: row.owner_id === this.currentUser.id
+    };
+  },
+
+  /**
+   * Elimina un calendario compartido (si es propietario) o sale de él (si es miembro)
+   */
+  async leaveOrDeleteSharedCalendar(calendarId, isOwner) {
+    if (!this.currentUser || !this.client) {
+      throw new Error('Debes iniciar sesión');
+    }
+
+    if (isOwner) {
+      const { error } = await this.client
+        .from('shared_calendars')
+        .delete()
+        .eq('id', calendarId)
+        .eq('owner_id', this.currentUser.id);
+      if (error) throw error;
+    } else {
+      const { error } = await this.client
+        .from('shared_calendar_members')
+        .delete()
+        .eq('calendar_id', calendarId)
+        .eq('user_id', this.currentUser.id);
+      if (error) throw error;
+    }
+  },
+
+  /**
+   * Carga los bloques base y tareas de un calendario compartido
+   */
+  async loadSharedCalendarData(calendarId) {
+    if (!this.currentUser || !this.client) {
+      return { success: false, baseBlocks: [], tasks: [] };
+    }
+
+    try {
+      const [blocksRes, tasksRes] = await Promise.all([
+        this.client
+          .from('shared_calendar_blocks')
+          .select('*')
+          .eq('calendar_id', calendarId)
+          .order('start_time', { ascending: true }),
+        this.client
+          .from('shared_calendar_tasks')
+          .select('*')
+          .eq('calendar_id', calendarId)
+          .order('created_at', { ascending: false })
+      ]);
+
+      if (blocksRes.error) throw blocksRes.error;
+      if (tasksRes.error) throw tasksRes.error;
+
+      const baseBlocks = (blocksRes.data || [])
+        .filter(b => b.block_type === 'base')
+        .map(b => ({
+          id: b.id,
+          day: b.day_of_week,
+          startTime: b.start_time.substring(0, 5),
+          endTime: b.end_time.substring(0, 5),
+          title: b.title,
+          type: b.block_type,
+          color: b.color,
+          notes: b.notes
+        }));
+
+      const tasks = (tasksRes.data || []).map(t => ({
+        id: t.id,
+        title: t.title,
+        category: t.category,
+        durationMinutes: t.duration_minutes,
+        preferredDays: t.preferred_days,
+        timePreference: t.time_preference,
+        customStart: t.custom_start_time ? t.custom_start_time.substring(0, 5) : null,
+        customEnd: t.custom_end_time ? t.custom_end_time.substring(0, 5) : null,
+        maxSessionMinutes: t.max_session_minutes,
+        restBetweenMinutes: t.rest_between_minutes,
+        priority: t.priority,
+        status: t.status,
+        weekStart: t.week_start
+      }));
+
+      return { success: true, baseBlocks, tasks };
+    } catch (err) {
+      console.error('Error al cargar datos del calendario compartido:', err);
+      return { success: false, baseBlocks: [], tasks: [], error: err.message };
+    }
+  },
+
+  /**
+   * Reemplaza los bloques base (Excel) de un calendario compartido
+   */
+  async saveSharedCalendarBaseBlocks(calendarId, blocks, fileName = null) {
+    if (!this.currentUser || !this.client) return { success: false };
+
+    const userId = this.currentUser.id;
+    await this.client
+      .from('shared_calendar_blocks')
+      .delete()
+      .eq('calendar_id', calendarId)
+      .eq('block_type', 'base');
+
+    if (fileName) {
+      await this.client
+        .from('shared_calendars')
+        .update({ file_name: fileName, updated_at: new Date().toISOString() })
+        .eq('id', calendarId);
+    }
+
+    const toInsert = blocks.map(b => ({
+      calendar_id: calendarId,
+      created_by: userId,
+      day_of_week: b.day,
+      start_time: b.startTime + ':00',
+      end_time: b.endTime + ':00',
+      title: b.title,
+      block_type: 'base',
+      color: b.color || '#2563eb',
+      notes: b.notes || null
+    }));
+
+    if (toInsert.length > 0) {
+      const { error } = await this.client
+        .from('shared_calendar_blocks')
+        .insert(toInsert);
+      if (error) throw error;
+    }
+
+    return { success: true };
+  },
+
+  /**
+   * Guarda una tarea en un calendario compartido
+   */
+  async saveSharedCalendarTask(calendarId, task) {
+    if (!this.currentUser || !this.client) return { success: false };
+
+    const { data, error } = await this.client
+      .from('shared_calendar_tasks')
+      .insert({
+        calendar_id: calendarId,
+        created_by: this.currentUser.id,
+        title: task.title,
+        category: task.category,
+        duration_minutes: task.durationMinutes,
+        preferred_days: task.preferredDays,
+        time_preference: task.timePreference,
+        custom_start_time: task.customStart ? task.customStart + ':00' : null,
+        custom_end_time: task.customEnd ? task.customEnd + ':00' : null,
+        max_session_minutes: task.maxSessionMinutes,
+        rest_between_minutes: task.restBetweenMinutes,
+        priority: task.priority,
+        status: task.status || 'scheduled',
+        week_start: task.weekStart
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return { success: true, task: data };
+  },
+
+  /**
+   * Elimina una tarea de un calendario compartido
+   */
+  async deleteSharedCalendarTask(calendarId, taskId) {
+    if (!this.currentUser || !this.client) return { success: false };
+    const { error } = await this.client
+      .from('shared_calendar_tasks')
+      .delete()
+      .eq('id', taskId)
+      .eq('calendar_id', calendarId);
+    if (error) throw error;
+    return { success: true };
+  },
+
+  /**
+   * Elimina un bloque específico de un calendario compartido
+   */
+  async deleteSharedCalendarBlock(calendarId, blockId) {
+    if (!this.currentUser || !this.client) return { success: false };
+    const { error } = await this.client
+      .from('shared_calendar_blocks')
+      .delete()
+      .eq('id', blockId)
+      .eq('calendar_id', calendarId);
+    if (error) throw error;
+    return { success: true };
   }
 };
 
