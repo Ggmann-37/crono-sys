@@ -148,6 +148,70 @@ const SmartScheduler = {
    */
   scheduleTask(task, currentBlocks, weekStart = task.weekStart) {
     const occupiedMap = this.buildOccupiedMap(currentBlocks);
+    if (task.timePreference === 'custom' && task.customStart && task.customEnd) {
+      const day = task.preferredDays?.[0];
+      const start = this.timeToMinutes(task.customStart);
+      const end = this.timeToMinutes(task.customEnd);
+      const duration = Number(task.durationMinutes);
+
+      if (!this.DAYS_ORDER.includes(day) || end <= start || end - start !== duration) {
+        return {
+          success: false,
+          task,
+          placedBlocks: [],
+          breakBlocks: [],
+          totalPlacedMinutes: 0,
+          unplacedMinutes: duration,
+          message: 'Revisa el día, la hora y la duración de la tarea.'
+        };
+      }
+
+      const conflict = (currentBlocks || []).find(block => {
+        if (block.day !== day) return false;
+        const blockStart = this.timeToMinutes(block.startTime);
+        let blockEnd = this.timeToMinutes(block.endTime);
+        if (blockEnd <= blockStart) blockEnd = 24 * 60;
+        return start < blockEnd && end > blockStart;
+      });
+
+      if (conflict) {
+        return {
+          success: false,
+          task,
+          placedBlocks: [],
+          breakBlocks: [],
+          totalPlacedMinutes: 0,
+          unplacedMinutes: duration,
+          message: `Ese horario coincide con «${conflict.title}» (${conflict.startTime} - ${conflict.endTime}). Elige otra hora.`
+        };
+      }
+
+      const block = {
+        id: 'task-block-' + task.id + '-' + Date.now(),
+        taskId: task.id,
+        scheduleId: task.scheduleId || null,
+        day,
+        date: this.getDateForDay(weekStart, day),
+        startTime: task.customStart,
+        endTime: task.customEnd,
+        title: task.title,
+        type: task.category === 'estudio' ? 'study' : 'task',
+        category: task.category || 'estudio',
+        color: task.color || (task.category === 'estudio' ? '#0284c7' : '#0ea5e9'),
+        notes: 'Horario elegido por ti'
+      };
+
+      return {
+        success: true,
+        task,
+        placedBlocks: [block],
+        breakBlocks: [],
+        totalPlacedMinutes: duration,
+        unplacedMinutes: 0,
+        message: `«${task.title}» reservada para ${day} de ${task.customStart} a ${task.customEnd}.`
+      };
+    }
+
     const preferredDays = (task.preferredDays && task.preferredDays.length > 0)
       ? task.preferredDays
       : ['lunes', 'martes', 'miercoles', 'jueves', 'viernes'];

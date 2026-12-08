@@ -2,14 +2,6 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <script id="Cookiebot" src="https://consent.cookiebot.com/uc.js" data-cbid="6da00cf5-5a5d-4b95-a5f1-17196f0726b8" data-blockingmode="auto" type="text/javascript"></script>
-<script type="text/plain" data-cookieconsent="statistics">
-    (function(c,l,a,r,i,t,y){
-        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-    })(window, document, "clarity", "script", "znpu1ocfbl");
-</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="4mRZKkClA16BYjXfZcYVZu4_53fYxc6LzMehWknYmFk" />
   <title>Crono-SYS</title>
@@ -670,11 +662,11 @@
             <button class="pill-btn" id="btnViewWorkdays">Laboral (L-V)</button>
           </div>
 
-          <button class="btn btn-secondary" id="btnAutoOptimizeAll" title="Re-organizar automáticamente todas las tareas pendientes">
+          <button class="btn btn-secondary" id="btnAutoOptimizeAll" title="Comprobar las horas elegidas para las tareas">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
             </svg>
-            Re-organizar Todo
+            Comprobar horarios
           </button>
 
           <button class="btn btn-icon-only" id="btnClearCalendar" title="Limpiar tareas del calendario">
@@ -743,12 +735,12 @@
   </div>
 
   <!-- ==============================================================
-       MODAL: AÑADIR TIEMPO DE ESTUDIO / TAREA (ORGANIZADOR AUTOMÁTICO)
+       MODAL: AÑADIR TIEMPO DE ESTUDIO / TAREA
        ============================================================== -->
   <div class="modal-overlay" id="taskModal">
     <div class="modal-container" style="max-width: 600px;">
       <div class="modal-header">
-        <h3 class="modal-title">⚡ Organizar Tarea / Tiempo de Estudio</h3>
+        <h3 class="modal-title">Añadir tarea o tiempo de estudio</h3>
         <button class="modal-close-btn" data-close="taskModal">&times;</button>
       </div>
       <form id="taskForm">
@@ -782,9 +774,9 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="taskDurationHours">Tiempo Total Necesario *</label>
+              <label class="form-label" for="taskDurationHours">Duración *</label>
               <div style="display: flex; gap: 0.5rem;">
-                <input type="number" id="taskDurationHours" class="form-input" min="0" max="40" value="2" style="width: 50%;">
+                <input type="number" id="taskDurationHours" class="form-input" min="0" max="23" value="2" style="width: 50%;">
                 <span style="display:flex; align-items:center; font-size: 0.85rem; color:var(--text-secondary);">horas</span>
                 <input type="number" id="taskDurationMinutes" class="form-input" min="0" max="59" step="5" value="0" style="width: 50%;">
                 <span style="display:flex; align-items:center; font-size: 0.85rem; color:var(--text-secondary);">min</span>
@@ -792,87 +784,29 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="taskMaxSession">Máximo por Sesión Continua</label>
-              <select id="taskMaxSession" class="form-select">
-                <option value="30">30 minutos</option>
-                <option value="45">45 minutos</option>
-                <option value="60" selected>60 minutos (1 hora)</option>
-                <option value="90">90 minutos (1.5 horas)</option>
-                <option value="120">120 minutos (2 horas)</option>
-              </select>
+              <label class="form-label" for="taskDay">Día exacto *</label>
+              <select id="taskDay" class="form-select" required></select>
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="taskRestBetween">Descanso entre Trabajos/Sesiones</label>
-              <select id="taskRestBetween" class="form-select">
-                <option value="0">Sin descanso</option>
-                <option value="10">10 minutos</option>
-                <option value="15" selected>15 minutos (Recomendado)</option>
-                <option value="20">20 minutos</option>
-                <option value="30">30 minutos</option>
-              </select>
+              <label class="form-label" for="taskStartTime">Hora de inicio exacta *</label>
+              <input type="time" id="taskStartTime" class="form-input" step="60" value="09:00" required>
             </div>
-
             <div class="form-group">
-              <label class="form-label" for="taskTimePreference">Franja Horaria Preferida</label>
-              <select id="taskTimePreference" class="form-select">
-                <option value="any">Cualquier hora (07:00 - 23:00)</option>
-                <option value="morning">🌅 Mañanas (08:00 - 14:00)</option>
-                <option value="afternoon" selected>☀️ Tardes (14:00 - 20:00)</option>
-                <option value="evening">🌙 Noches (20:00 - 23:30)</option>
-              </select>
+              <label class="form-label">Hora de fin</label>
+              <div id="taskEndTimePreview" class="form-input" aria-live="polite">11:00</div>
             </div>
           </div>
 
-          <!-- Selector de Días Preferidos -->
-          <div class="form-group">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-              <label class="form-label">Días Permitidos / Preferidos</label>
-              <div style="font-size: 0.75rem; display: flex; gap: 8px;">
-                <a href="#" id="btnSelectAllDays" style="color: var(--primary-600); text-decoration: none;">Todos</a>
-                <a href="#" id="btnSelectWorkdays" style="color: var(--primary-600); text-decoration: none;">L-V</a>
-              </div>
-            </div>
-
-            <div class="days-selector-grid">
-              <label class="day-checkbox-label">
-                <input type="checkbox" name="prefDays" value="lunes" checked>
-                <span>LUN</span>
-              </label>
-              <label class="day-checkbox-label">
-                <input type="checkbox" name="prefDays" value="martes" checked>
-                <span>MAR</span>
-              </label>
-              <label class="day-checkbox-label">
-                <input type="checkbox" name="prefDays" value="miercoles" checked>
-                <span>MIÉ</span>
-              </label>
-              <label class="day-checkbox-label">
-                <input type="checkbox" name="prefDays" value="jueves" checked>
-                <span>JUE</span>
-              </label>
-              <label class="day-checkbox-label">
-                <input type="checkbox" name="prefDays" value="viernes" checked>
-                <span>VIE</span>
-              </label>
-              <label class="day-checkbox-label">
-                <input type="checkbox" name="prefDays" value="sabado">
-                <span>SÁB</span>
-              </label>
-              <label class="day-checkbox-label">
-                <input type="checkbox" name="prefDays" value="domingo">
-                <span>DOM</span>
-              </label>
-            </div>
-          </div>
+          <p class="form-help-text">La tarea se reservará exactamente en este horario. Si coincide con otra actividad, te avisaremos sin cambiarla de hora.</p>
 
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close="taskModal">Cancelar</button>
           <button type="submit" class="btn btn-primary" id="btnSubmitTask">
-            ⚡ Organizar Automáticamente
+            Guardar en este horario
           </button>
         </div>
       </form>
@@ -1082,7 +1016,6 @@
     }
   </script>
 
-  <script id="CookieDeclaration" src="https://consent.cookiebot.com/6da00cf5-5a5d-4b95-a5f1-17196f0726b8/cd.js" type="text/javascript" async></script>
 
 </body>
 </html>

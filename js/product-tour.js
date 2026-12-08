@@ -36,8 +36,8 @@ const ProductTour = {
     },
     {
       selector: '#btnAutoOptimizeAll',
-      title: 'Reorganiza las tareas de la semana',
-      content: 'Si cambias el horario o tus preferencias, usa «Re-organizar Todo» para volver a buscar huecos y distribuir las tareas de la semana seleccionada.'
+      title: 'Comprueba los horarios de la semana',
+      content: 'Usa «Comprobar horarios» para detectar conflictos sin mover las tareas de la hora que elegiste.'
     },
     {
       selector: '#btnClearCalendar',

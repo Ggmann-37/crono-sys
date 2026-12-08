@@ -753,23 +753,12 @@ const App = {
       taskForm.addEventListener('submit', (e) => this.handleTaskFormSubmit(e));
     }
 
-    const btnAllDays = document.getElementById('btnSelectAllDays');
-    if (btnAllDays) {
-      btnAllDays.addEventListener('click', (e) => {
-        e.preventDefault();
-        document.querySelectorAll('input[name="prefDays"]').forEach(cb => cb.checked = true);
-      });
-    }
-
-    const btnWorkdays = document.getElementById('btnSelectWorkdays');
-    if (btnWorkdays) {
-      btnWorkdays.addEventListener('click', (e) => {
-        e.preventDefault();
-        document.querySelectorAll('input[name="prefDays"]').forEach(cb => {
-          cb.checked = (cb.value !== 'sabado' && cb.value !== 'domingo');
-        });
-      });
-    }
+    ['taskDurationHours', 'taskDurationMinutes', 'taskStartTime'].forEach(id => {
+      const input = document.getElementById(id);
+      if (input) input.addEventListener('input', () => this.updateTaskEndTimePreview());
+    });
+    this.populateTaskDayOptions();
+    this.updateTaskEndTimePreview();
 
     const btnViewAll = document.getElementById('btnViewAllWeek');
     const btnViewWork = document.getElementById('btnViewWorkdays');
@@ -1144,15 +1133,17 @@ const App = {
       return;
     }
 
-    const maxSessionMinutes = parseInt(document.getElementById('taskMaxSession').value, 10) || 60;
-    const restBetweenMinutes = parseInt(document.getElementById('taskRestBetween').value, 10) || 0;
-    const timePreference = document.getElementById('taskTimePreference').value;
+    const day = document.getElementById('taskDay').value;
+    const customStart = document.getElementById('taskStartTime').value;
+    if (!day || !customStart) {
+      this.showToast('Elige el día y la hora exactos de la tarea', 'error');
+      return;
+    }
 
-    const checkedDays = Array.from(document.querySelectorAll('input[name="prefDays"]:checked'))
-      .map(cb => cb.value);
-
-    if (checkedDays.length === 0) {
-      this.showToast('Selecciona al menos un día permitido', 'error');
+    const startMinutes = SmartScheduler.timeToMinutes(customStart);
+    const endMinutes = startMinutes + totalMinutes;
+    if (endMinutes >= 24 * 60) {
+      this.showToast('La tarea terminaría al día siguiente. Elige una hora o duración que termine antes de medianoche.', 'error');
       return;
     }
 
@@ -1163,10 +1154,12 @@ const App = {
       category: category,
       priority: priority,
       durationMinutes: totalMinutes,
-      maxSessionMinutes: maxSessionMinutes,
-      restBetweenMinutes: restBetweenMinutes,
-      timePreference: timePreference,
-      preferredDays: checkedDays,
+      maxSessionMinutes: totalMinutes,
+      restBetweenMinutes: 0,
+      timePreference: 'custom',
+      customStart: customStart,
+      customEnd: SmartScheduler.minutesToTime(endMinutes),
+      preferredDays: [day],
       weekStart: CalendarView.getWeekStartDate(),
       status: 'scheduled',
       createdAt: new Date().toISOString()
@@ -1219,19 +1212,62 @@ const App = {
   },
 
   openNewTaskModalWithSlot(day, hour) {
-    document.querySelectorAll('input[name="prefDays"]').forEach(cb => {
-      cb.checked = (cb.value === day);
-    });
+    this.populateTaskDayOptions();
+    document.getElementById('taskDay').value = day;
+    document.getElementById('taskStartTime').value = `${String(hour).padStart(2, '0')}:00`;
+    this.updateTaskEndTimePreview();
+    this.openModal('taskModal');
+  },
 
-    const prefSelect = document.getElementById('taskTimePreference');
-    if (prefSelect) {
-      if (hour >= 8 && hour < 14) prefSelect.value = 'morning';
-      else if (hour >= 14 && hour < 20) prefSelect.value = 'afternoon';
-      else if (hour >= 20) prefSelect.value = 'evening';
-      else prefSelect.value = 'any';
+  populateTaskDayOptions() {
+    const select = document.getElementById('taskDay');
+    if (!select) return;
+
+    const previousDay = select.value;
+    const weekStart = CalendarView.getWeekStartDate();
+    const [year, month, dayOfMonth] = weekStart.split('-').map(Number);
+    const startDate = new Date(year, month - 1, dayOfMonth);
+    const days = SmartScheduler.DAYS_ORDER;
+    const labels = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+    select.replaceChildren(...days.map((day, index) => {
+      const date = new Date(startDate);
+      date.setDate(startDate.getDate() + index);
+      const dateLabel = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }).format(date);
+      const option = document.createElement('option');
+      option.value = day;
+      option.textContent = `${labels[index][0].toUpperCase()}${labels[index].slice(1)} ${dateLabel}`;
+      return option;
+    }));
+
+    const today = new Date();
+    const todayOffset = Math.floor((
+      Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) -
+      Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())
+    ) / 86400000);
+    select.value = days.includes(previousDay)
+      ? previousDay
+      : (todayOffset >= 0 && todayOffset < days.length ? days[todayOffset] : days[0]);
+  },
+
+  updateTaskEndTimePreview() {
+    const startInput = document.getElementById('taskStartTime');
+    const hoursInput = document.getElementById('taskDurationHours');
+    const minutesInput = document.getElementById('taskDurationMinutes');
+    const preview = document.getElementById('taskEndTimePreview');
+    if (!startInput || !hoursInput || !minutesInput || !preview) return;
+
+    const hours = Number.parseInt(hoursInput.value, 10) || 0;
+    const minutes = Number.parseInt(minutesInput.value, 10) || 0;
+    if (!startInput.value || hours * 60 + minutes <= 0) {
+      preview.textContent = '--:--';
+      return;
     }
 
-    this.openModal('taskModal');
+    const endMinutes = SmartScheduler.timeToMinutes(startInput.value) + hours * 60 + minutes;
+    preview.textContent = endMinutes >= 24 * 60
+      ? 'Día siguiente'
+      : SmartScheduler.minutesToTime(endMinutes);
   },
 
   reorganizeAllTasks(showToastFeedback = true) {
@@ -1252,7 +1288,12 @@ const App = {
     this.updateStats();
 
     if (showToastFeedback) {
-      this.showToast('¡Horario y tareas re-organizados con éxito!', 'success');
+      const conflicts = result.report.filter(task => !task.success);
+      if (conflicts.length > 0) {
+        this.showToast(`${conflicts.length} tarea(s) no caben en la hora elegida porque coinciden con otra actividad. No se han cambiado de hora.`, 'error');
+      } else {
+        this.showToast('Horarios comprobados. Se han respetado las horas que elegiste.', 'success');
+      }
     }
   },
 
@@ -1373,7 +1414,7 @@ const App = {
           </div>
           <div class="empty-state-title">No hay tareas o estudios añadidos aún</div>
           <p class="empty-state-desc">
-            Sube tu horario en Excel y añade sesiones de estudio o tareas. Crono-SYS las organizará de manera inteligente en los huecos disponibles con tus descansos preferidos.
+            Sube tu horario en Excel y añade sesiones de estudio o tareas. Tú eliges el día y la hora exactos de cada una.
           </p>
           <button class="btn btn-primary" id="btnEmptyStateAddCard">
             Crear Primera Tarea
@@ -1392,7 +1433,17 @@ const App = {
       const mins = task.durationMinutes % 60;
       const durationStr = `${hours > 0 ? hours + 'h ' : ''}${mins > 0 ? mins + 'm' : ''}`.trim();
 
-      const daysStr = (task.preferredDays || []).map(d => d.substring(0, 3).toUpperCase()).join(', ');
+      const taskDay = task.preferredDays?.[0];
+      const taskDate = task.weekStart && taskDay
+        ? SmartScheduler.getDateForDay(task.weekStart, taskDay)
+        : null;
+      const scheduleLabel = taskDate
+        ? new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(`${taskDate}T00:00:00`))
+        : (taskDay || 'Día sin definir');
+      const isScheduled = this.state.taskBlocks.some(block => block.taskId === task.id);
+      const isCurrentWeek = task.weekStart === CalendarView.getWeekStartDate();
+      const statusLabel = !isCurrentWeek ? 'Otra semana' : (isScheduled ? 'Programada' : 'Conflicto de horario');
+      const statusColor = !isCurrentWeek ? '#64748b' : (isScheduled ? '#16a34a' : '#dc2626');
 
       html += `
         <div class="task-item-card" data-id="${task.id}">
@@ -1407,7 +1458,7 @@ const App = {
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
               </svg>
-              <span>Tiempo total: <strong>${durationStr}</strong> (en bloques de ${task.maxSessionMinutes || 60}m)</span>
+              <span>Duración: <strong>${durationStr}</strong></span>
             </div>
 
             <div class="task-meta-row">
@@ -1416,7 +1467,7 @@ const App = {
                 <line x1="16" y1="2" x2="16" y2="6"></line>
                 <line x1="8" y1="2" x2="8" y2="6"></line>
               </svg>
-              <span>Días: <strong>${daysStr}</strong></span>
+              <span>Día y hora: <strong>${scheduleLabel}${task.customStart && task.customEnd ? ` · ${task.customStart} - ${task.customEnd}` : ''}</strong></span>
             </div>
 
             <div class="task-meta-row">
@@ -1424,12 +1475,11 @@ const App = {
                 <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
                 <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
               </svg>
-              <span>Descanso: <strong>${task.restBetweenMinutes || 0} min</strong></span>
             </div>
           </div>
 
           <div class="task-item-actions">
-            <span style="font-size: 0.75rem; color: #16a34a; font-weight: 700;">● Programada</span>
+            <span style="font-size: 0.75rem; color: ${statusColor}; font-weight: 700;">● ${statusLabel}</span>
             <button class="btn btn-secondary btn-delete-task" data-task-id="${task.id}" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; color: #dc2626;">
               Eliminar
             </button>
@@ -1938,6 +1988,10 @@ const App = {
   // ==========================================
 
   openModal(modalId) {
+    if (modalId === 'taskModal') {
+      this.populateTaskDayOptions();
+      this.updateTaskEndTimePreview();
+    }
     const modal = document.getElementById(modalId);
     if (modal) modal.classList.add('active');
   },

@@ -1121,6 +1121,13 @@ body {
   gap: 1rem;
 }
 
+.form-help-text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
 /* Días de la Semana Checkboxes */
 .days-selector-grid {
   display: grid;
