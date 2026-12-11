@@ -641,11 +641,6 @@ const App = {
     }
 
     // --- ACCIONES DENTRO DEL HORARIO Y TAREAS ---
-    const btnDownload = document.getElementById('btnDownloadTemplate');
-    if (btnDownload) {
-      btnDownload.addEventListener('click', () => ExcelParser.downloadTemplate());
-    }
-
     const btnModalDownload = document.getElementById('btnModalDownloadTemplate');
     if (btnModalDownload) {
       btnModalDownload.addEventListener('click', () => ExcelParser.downloadTemplate());
