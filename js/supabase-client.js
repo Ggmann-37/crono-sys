@@ -424,7 +424,12 @@ const SupabaseService = {
       title: row.title,
       startDate: row.start_date,
       recurrence: row.recurrence,
-      day: days[date.getDay()],
+      dayOfWeek: row.day_of_week === null || row.day_of_week === undefined
+        ? date.getDay()
+        : row.day_of_week,
+      day: days[row.day_of_week === null || row.day_of_week === undefined
+        ? date.getDay()
+        : row.day_of_week],
       startTime: row.start_time.substring(0, 5),
       endTime: row.end_time.substring(0, 5),
       notes: row.notes,
@@ -476,6 +481,7 @@ const SupabaseService = {
         title: event.title,
         start_date: event.startDate,
         recurrence: event.recurrence,
+        day_of_week: event.recurrence === 'weekly' ? event.dayOfWeek : null,
         start_time: `${event.startTime}:00`,
         end_time: `${event.endTime}:00`,
         notes: event.notes || null

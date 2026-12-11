@@ -30,7 +30,14 @@ const App = {
     if (dateInput) {
       dateInput.value = CalendarView.formatDate(today);
     }
+    document.getElementById('eventWeekday').value = String(today.getDay());
+    this.updateEventWeekdayVisibility();
     this.openModal('eventModal');
+  },
+
+  updateEventWeekdayVisibility() {
+    const recurrence = document.getElementById('eventRecurrence').value;
+    document.getElementById('eventWeekdayGroup').hidden = recurrence !== 'weekly';
   },
 
   async handleEventFormSubmit(e) {
@@ -39,6 +46,7 @@ const App = {
     const title = document.getElementById('eventTitle').value.trim();
     const startDate = document.getElementById('eventDate').value;
     const recurrence = document.getElementById('eventRecurrence').value;
+    const selectedWeekday = Number(document.getElementById('eventWeekday').value);
     const startTime = document.getElementById('eventStartTime').value;
     const endTime = document.getElementById('eventEndTime').value;
     const notes = document.getElementById('eventNotes').value.trim();
@@ -49,6 +57,10 @@ const App = {
     }
     if (!['once', 'weekly', 'yearly'].includes(recurrence)) {
       this.showToast('Selecciona una repetición válida', 'error');
+      return;
+    }
+    if (recurrence === 'weekly' && (!Number.isInteger(selectedWeekday) || selectedWeekday < 0 || selectedWeekday > 6)) {
+      this.showToast('Selecciona un día de la semana válido', 'error');
       return;
     }
     if (SmartScheduler.timeToMinutes(endTime) <= SmartScheduler.timeToMinutes(startTime)) {
@@ -64,7 +76,8 @@ const App = {
       title,
       startDate,
       recurrence,
-      day: days[date.getDay()],
+      dayOfWeek: recurrence === 'weekly' ? selectedWeekday : date.getDay(),
+      day: days[recurrence === 'weekly' ? selectedWeekday : date.getDay()],
       startTime,
       endTime,
       notes,
@@ -840,6 +853,20 @@ const App = {
     const eventForm = document.getElementById('eventForm');
     if (eventForm) {
       eventForm.addEventListener('submit', (e) => this.handleEventFormSubmit(e));
+    }
+    const eventDate = document.getElementById('eventDate');
+    const eventRecurrence = document.getElementById('eventRecurrence');
+    const eventWeekday = document.getElementById('eventWeekday');
+    if (eventDate && eventWeekday) {
+      eventDate.addEventListener('change', () => {
+        const [year, month, dayOfMonth] = eventDate.value.split('-').map(Number);
+        if (year && month && dayOfMonth) {
+          eventWeekday.value = String(new Date(year, month - 1, dayOfMonth).getDay());
+        }
+      });
+    }
+    if (eventRecurrence) {
+      eventRecurrence.addEventListener('change', () => this.updateEventWeekdayVisibility());
     }
 
     ['taskDurationHours', 'taskDurationMinutes', 'taskStartTime'].forEach(id => {

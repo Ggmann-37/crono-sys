@@ -1,4 +1,4 @@
-const CACHE_NAME = 'crono-sys-pwa-app-v7';
+const CACHE_NAME = 'crono-sys-pwa-app-v8';
 const OFFLINE_URL = new URL('../offline.html', self.location).href;
 const ASSETS_TO_CACHE = [
   './',

@@ -841,17 +841,31 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="eventDate">Fecha de inicio *</label>
+              <label class="form-label" for="eventDate">Día que empieza *</label>
               <input type="date" id="eventDate" class="form-input" required>
             </div>
             <div class="form-group">
-              <label class="form-label" for="eventRecurrence">Repetición</label>
+              <label class="form-label" for="eventRecurrence">Repetir cada</label>
               <select id="eventRecurrence" class="form-select">
                 <option value="once">Un solo día</option>
                 <option value="weekly">Cada semana</option>
                 <option value="yearly">Cada año (misma fecha)</option>
               </select>
             </div>
+          </div>
+
+          <div class="form-group" id="eventWeekdayGroup" hidden>
+            <label class="form-label" for="eventWeekday">Día de la semana</label>
+            <select id="eventWeekday" class="form-select">
+              <option value="1">Lunes</option>
+              <option value="2">Martes</option>
+              <option value="3">Miércoles</option>
+              <option value="4">Jueves</option>
+              <option value="5">Viernes</option>
+              <option value="6">Sábado</option>
+              <option value="0">Domingo</option>
+            </select>
+            <p class="form-help-text">Se repetirá ese día cada semana, a la misma hora, desde la fecha de inicio.</p>
           </div>
 
           <div class="form-row">

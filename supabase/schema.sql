@@ -239,6 +239,7 @@ create table if not exists public.calendar_events (
     title text not null,
     start_date date not null,
     recurrence text not null default 'once' check (recurrence in ('once', 'weekly', 'yearly')),
+    day_of_week smallint check (day_of_week between 0 and 6),
     start_time time not null,
     end_time time not null,
     notes text,
