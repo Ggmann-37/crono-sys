@@ -167,6 +167,47 @@ body {
   flex-wrap: wrap;
 }
 
+.add-menu-wrap {
+  position: relative;
+}
+
+.add-menu {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 20;
+  min-width: 190px;
+  padding: 0.35rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+.add-menu[hidden] {
+  display: none;
+}
+
+.add-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-main);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.add-menu button:hover,
+.add-menu button:focus-visible {
+  background: var(--bg-subtle);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

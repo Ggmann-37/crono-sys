@@ -27,9 +27,16 @@ const App = {
   openEventModal() {
     const dateInput = document.getElementById('eventDate');
     const today = new Date();
+    const startPreset = document.getElementById('eventStartPreset');
+    const recurrenceEndMode = document.getElementById('eventRecurrenceEndMode');
+    const endDateInput = document.getElementById('eventEndDate');
     if (dateInput) {
       dateInput.value = CalendarView.formatDate(today);
     }
+    if (startPreset) startPreset.value = 'today';
+    if (recurrenceEndMode) recurrenceEndMode.value = 'never';
+    if (endDateInput) endDateInput.value = '';
+    document.getElementById('eventRecurrence').value = 'once';
     document.getElementById('eventWeekday').value = String(today.getDay());
     this.updateEventWeekdayVisibility();
     this.openModal('eventModal');
@@ -38,6 +45,36 @@ const App = {
   updateEventWeekdayVisibility() {
     const recurrence = document.getElementById('eventRecurrence').value;
     document.getElementById('eventWeekdayGroup').hidden = recurrence !== 'weekly';
+    const endGroup = document.getElementById('eventRecurrenceEndGroup');
+    if (endGroup) endGroup.hidden = recurrence === 'once';
+    this.updateEventEndDateVisibility();
+  },
+
+  updateEventEndDateVisibility() {
+    const isCustom = document.getElementById('eventRecurrence')?.value !== 'once'
+      && document.getElementById('eventRecurrenceEndMode')?.value === 'custom';
+    const endDateGroup = document.getElementById('eventEndDateGroup');
+    const endDateInput = document.getElementById('eventEndDate');
+    if (endDateGroup) endDateGroup.hidden = !isCustom;
+    if (endDateInput) endDateInput.required = isCustom;
+  },
+
+  updateEventStartDateFromPreset() {
+    const preset = document.getElementById('eventStartPreset')?.value;
+    const dateInput = document.getElementById('eventDate');
+    if (!dateInput || preset === 'custom') return;
+
+    const date = new Date();
+    if (preset === 'tomorrow') date.setDate(date.getDate() + 1);
+    dateInput.value = CalendarView.formatDate(date);
+    this.updateEventWeekdayFromDate();
+  },
+
+  updateEventWeekdayFromDate() {
+    const dateValue = document.getElementById('eventDate')?.value;
+    if (!dateValue) return;
+    const [year, month, dayOfMonth] = dateValue.split('-').map(Number);
+    document.getElementById('eventWeekday').value = String(new Date(year, month - 1, dayOfMonth).getDay());
   },
 
   async handleEventFormSubmit(e) {
@@ -46,6 +83,10 @@ const App = {
     const title = document.getElementById('eventTitle').value.trim();
     const startDate = document.getElementById('eventDate').value;
     const recurrence = document.getElementById('eventRecurrence').value;
+    const endDate = recurrence !== 'once'
+      && document.getElementById('eventRecurrenceEndMode').value === 'custom'
+      ? document.getElementById('eventEndDate').value
+      : null;
     const selectedWeekday = Number(document.getElementById('eventWeekday').value);
     const startTime = document.getElementById('eventStartTime').value;
     const endTime = document.getElementById('eventEndTime').value;
@@ -57,6 +98,10 @@ const App = {
     }
     if (!['once', 'weekly', 'yearly'].includes(recurrence)) {
       this.showToast('Selecciona una repetición válida', 'error');
+      return;
+    }
+    if (endDate && endDate < startDate) {
+      this.showToast('La fecha final debe ser igual o posterior a la fecha de inicio', 'error');
       return;
     }
     if (recurrence === 'weekly' && (!Number.isInteger(selectedWeekday) || selectedWeekday < 0 || selectedWeekday > 6)) {
@@ -75,6 +120,7 @@ const App = {
       id: crypto.randomUUID(),
       title,
       startDate,
+      endDate,
       recurrence,
       dayOfWeek: recurrence === 'weekly' ? selectedWeekday : date.getDay(),
       day: days[recurrence === 'weekly' ? selectedWeekday : date.getDay()],
@@ -653,7 +699,33 @@ const App = {
 
     const btnOpenTask = document.getElementById('btnOpenTaskModal');
     if (btnOpenTask) {
-      btnOpenTask.addEventListener('click', () => this.openModal('taskModal'));
+      btnOpenTask.addEventListener('click', () => {
+        this.closeAddMenu();
+        this.openModal('taskModal');
+      });
+    }
+
+    const addMenuToggle = document.getElementById('btnOpenAddMenu');
+    const addMenu = document.getElementById('addMenu');
+    if (addMenuToggle && addMenu) {
+      addMenuToggle.addEventListener('click', () => {
+        const isOpen = !addMenu.hidden;
+        addMenu.hidden = isOpen;
+        addMenuToggle.setAttribute('aria-expanded', String(!isOpen));
+      });
+      document.addEventListener('click', (event) => {
+        if (!addMenu.contains(event.target) && !addMenuToggle.contains(event.target)) {
+          this.closeAddMenu();
+        }
+      });
+      addMenuToggle.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' && addMenu.hidden) {
+          event.preventDefault();
+          addMenu.hidden = false;
+          addMenuToggle.setAttribute('aria-expanded', 'true');
+          addMenu.querySelector('[role="menuitem"]')?.focus();
+        }
+      });
     }
 
     const btnStartProductTour = document.getElementById('btnStartProductTour');
@@ -842,7 +914,10 @@ const App = {
 
     const btnOpenEventModal = document.getElementById('btnOpenEventModal');
     if (btnOpenEventModal) {
-      btnOpenEventModal.addEventListener('click', () => this.openEventModal());
+      btnOpenEventModal.addEventListener('click', () => {
+        this.closeAddMenu();
+        this.openEventModal();
+      });
     }
 
     const eventForm = document.getElementById('eventForm');
@@ -854,14 +929,21 @@ const App = {
     const eventWeekday = document.getElementById('eventWeekday');
     if (eventDate && eventWeekday) {
       eventDate.addEventListener('change', () => {
-        const [year, month, dayOfMonth] = eventDate.value.split('-').map(Number);
-        if (year && month && dayOfMonth) {
-          eventWeekday.value = String(new Date(year, month - 1, dayOfMonth).getDay());
-        }
+        const preset = document.getElementById('eventStartPreset');
+        if (preset) preset.value = 'custom';
+        this.updateEventWeekdayFromDate();
       });
+    }
+    const eventStartPreset = document.getElementById('eventStartPreset');
+    if (eventStartPreset) {
+      eventStartPreset.addEventListener('change', () => this.updateEventStartDateFromPreset());
     }
     if (eventRecurrence) {
       eventRecurrence.addEventListener('change', () => this.updateEventWeekdayVisibility());
+    }
+    const eventRecurrenceEndMode = document.getElementById('eventRecurrenceEndMode');
+    if (eventRecurrenceEndMode) {
+      eventRecurrenceEndMode.addEventListener('change', () => this.updateEventEndDateVisibility());
     }
 
     ['taskDurationHours', 'taskDurationMinutes', 'taskStartTime'].forEach(id => {
@@ -1414,7 +1496,9 @@ const App = {
             : event.recurrence === 'yearly'
               ? dateKey.slice(5) === event.startDate.slice(5)
               : false;
-        if (occurs) occurrences.push({ ...event, day, date: dateKey });
+        if (occurs && (!event.endDate || dateKey <= event.endDate)) {
+          occurrences.push({ ...event, day, date: dateKey });
+        }
       });
     }
     return occurrences;
@@ -2175,6 +2259,13 @@ const App = {
     }
     const modal = document.getElementById(modalId);
     if (modal) modal.classList.add('active');
+  },
+
+  closeAddMenu() {
+    const menu = document.getElementById('addMenu');
+    const toggle = document.getElementById('btnOpenAddMenu');
+    if (menu) menu.hidden = true;
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
   },
 
   closeModal(modalId) {

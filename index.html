@@ -504,23 +504,23 @@
             <span class="btn-text">Subir Excel</span>
           </button>
 
-          <button class="btn btn-primary" id="btnOpenTaskModal">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            <span class="btn-text">Añadir Tarea</span>
-          </button>
-
-          <button class="btn btn-secondary" id="btnOpenEventModal" type="button">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-              <line x1="16" y1="2" x2="16" y2="6"></line>
-              <line x1="8" y1="2" x2="8" y2="6"></line>
-              <line x1="3" y1="10" x2="21" y2="10"></line>
-            </svg>
-            <span class="btn-text">Añadir Evento</span>
-          </button>
+          <div class="add-menu-wrap">
+            <button class="btn btn-primary" id="btnOpenAddMenu" type="button" aria-haspopup="menu" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span class="btn-text">Añadir</span>
+            </button>
+            <div class="add-menu" id="addMenu" role="menu" hidden>
+              <button type="button" role="menuitem" id="btnOpenTaskModal">
+                <span aria-hidden="true">✓</span> Añadir tarea
+              </button>
+              <button type="button" role="menuitem" id="btnOpenEventModal">
+                <span aria-hidden="true">▦</span> Añadir evento
+              </button>
+            </div>
+          </div>
 
           <button class="btn btn-icon-only" id="btnStartProductTour" type="button" aria-label="Ver tutorial" title="Ver tutorial">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
@@ -842,9 +842,20 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="eventDate">Día que empieza *</label>
+              <label class="form-label" for="eventStartPreset">Cuándo empieza</label>
+              <select id="eventStartPreset" class="form-select">
+                <option value="today">Hoy</option>
+                <option value="tomorrow">Mañana</option>
+                <option value="custom">Elegir fecha</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="eventDate">Fecha de inicio *</label>
               <input type="date" id="eventDate" class="form-input" required>
             </div>
+          </div>
+
+          <div class="form-row">
             <div class="form-group">
               <label class="form-label" for="eventRecurrence">Repetir cada</label>
               <select id="eventRecurrence" class="form-select">
@@ -853,6 +864,19 @@
                 <option value="yearly">Cada año (misma fecha)</option>
               </select>
             </div>
+            <div class="form-group" id="eventRecurrenceEndGroup" hidden>
+              <label class="form-label" for="eventRecurrenceEndMode">Duración</label>
+              <select id="eventRecurrenceEndMode" class="form-select">
+                <option value="never">Sin fecha de fin</option>
+                <option value="custom">Personalizado (hasta una fecha)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group" id="eventEndDateGroup" hidden>
+            <label class="form-label" for="eventEndDate">Repetir hasta *</label>
+            <input type="date" id="eventEndDate" class="form-input">
+            <p class="form-help-text">La última repetición se incluirá en esta fecha.</p>
           </div>
 
           <div class="form-group" id="eventWeekdayGroup" hidden>

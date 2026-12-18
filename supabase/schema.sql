@@ -238,6 +238,7 @@ create table if not exists public.calendar_events (
     created_by uuid not null references auth.users(id) on delete cascade,
     title text not null,
     start_date date not null,
+    end_date date,
     recurrence text not null default 'once' check (recurrence in ('once', 'weekly', 'yearly')),
     day_of_week smallint check (day_of_week between 0 and 6),
     start_time time not null,
@@ -245,6 +246,7 @@ create table if not exists public.calendar_events (
     notes text,
     created_at timestamptz default now() not null,
     check (num_nonnulls(user_id, calendar_id) = 1),
+    check (end_date is null or end_date >= start_date),
     check (end_time > start_time)
 );
 
