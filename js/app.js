@@ -27,6 +27,7 @@ const App = {
   openEventModal() {
     const dateInput = document.getElementById('eventDate');
     const today = new Date();
+    const eventKind = document.getElementById('eventKind');
     const startPreset = document.getElementById('eventStartPreset');
     const recurrenceEndMode = document.getElementById('eventRecurrenceEndMode');
     const endDateInput = document.getElementById('eventEndDate');
@@ -36,27 +37,57 @@ const App = {
     if (startPreset) startPreset.value = 'today';
     if (recurrenceEndMode) recurrenceEndMode.value = 'never';
     if (endDateInput) endDateInput.value = '';
+    if (eventKind) eventKind.value = 'event';
     document.getElementById('eventRecurrence').value = 'once';
     document.getElementById('eventWeekday').value = String(today.getDay());
-    this.updateEventWeekdayVisibility();
+    this.updateEventKindVisibility();
     this.openModal('eventModal');
+  },
+
+  updateEventKindVisibility() {
+    const isPause = document.getElementById('eventKind')?.value === 'pause';
+    const recurrenceGroup = document.getElementById('eventRecurrenceGroup');
+    const weekdayGroup = document.getElementById('eventWeekdayGroup');
+    const timeRow = document.getElementById('eventTimeRow');
+    const startTimeInput = document.getElementById('eventStartTime');
+    const endTimeInput = document.getElementById('eventEndTime');
+    if (recurrenceGroup) recurrenceGroup.hidden = isPause;
+    if (weekdayGroup) weekdayGroup.hidden = isPause || document.getElementById('eventRecurrence').value !== 'weekly';
+    if (timeRow) timeRow.hidden = isPause;
+    if (startTimeInput) startTimeInput.required = !isPause;
+    if (endTimeInput) endTimeInput.required = !isPause;
+    this.updateEventWeekdayVisibility();
   },
 
   updateEventWeekdayVisibility() {
     const recurrence = document.getElementById('eventRecurrence').value;
-    document.getElementById('eventWeekdayGroup').hidden = recurrence !== 'weekly';
+    const isPause = document.getElementById('eventKind')?.value === 'pause';
+    document.getElementById('eventWeekdayGroup').hidden = isPause || recurrence !== 'weekly';
     const endGroup = document.getElementById('eventRecurrenceEndGroup');
-    if (endGroup) endGroup.hidden = recurrence === 'once';
+    if (endGroup) endGroup.hidden = isPause || recurrence === 'once';
     this.updateEventEndDateVisibility();
   },
 
   updateEventEndDateVisibility() {
-    const isCustom = document.getElementById('eventRecurrence')?.value !== 'once'
-      && document.getElementById('eventRecurrenceEndMode')?.value === 'custom';
+    const isPause = document.getElementById('eventKind')?.value === 'pause';
+    const isCustom = isPause || (
+      document.getElementById('eventRecurrence')?.value !== 'once'
+      && document.getElementById('eventRecurrenceEndMode')?.value === 'custom'
+    );
     const endDateGroup = document.getElementById('eventEndDateGroup');
     const endDateInput = document.getElementById('eventEndDate');
+    const startDateInput = document.getElementById('eventDate');
+    const label = document.getElementById('eventEndDateLabel');
+    const help = document.getElementById('eventEndDateHelp');
     if (endDateGroup) endDateGroup.hidden = !isCustom;
-    if (endDateInput) endDateInput.required = isCustom;
+    if (endDateInput) {
+      endDateInput.required = isCustom;
+      endDateInput.min = startDateInput?.value || '';
+    }
+    if (label) label.textContent = isPause ? 'Fecha de fin *' : 'Repetir hasta *';
+    if (help) help.textContent = isPause
+      ? 'La pausa cubrirá todos los días, incluidas las fechas de inicio y fin.'
+      : 'La última repetición se incluirá en esta fecha.';
   },
 
   updateEventStartDateFromPreset() {
@@ -75,6 +106,7 @@ const App = {
     if (!dateValue) return;
     const [year, month, dayOfMonth] = dateValue.split('-').map(Number);
     document.getElementById('eventWeekday').value = String(new Date(year, month - 1, dayOfMonth).getDay());
+    this.updateEventEndDateVisibility();
   },
 
   async handleEventFormSubmit(e) {
@@ -82,18 +114,23 @@ const App = {
 
     const title = document.getElementById('eventTitle').value.trim();
     const startDate = document.getElementById('eventDate').value;
-    const recurrence = document.getElementById('eventRecurrence').value;
-    const endDate = recurrence !== 'once'
+    const isPause = document.getElementById('eventKind').value === 'pause';
+    const recurrence = isPause ? 'once' : document.getElementById('eventRecurrence').value;
+    const endDate = isPause || (
+      recurrence !== 'once'
       && document.getElementById('eventRecurrenceEndMode').value === 'custom'
+    )
       ? document.getElementById('eventEndDate').value
       : null;
     const selectedWeekday = Number(document.getElementById('eventWeekday').value);
-    const startTime = document.getElementById('eventStartTime').value;
-    const endTime = document.getElementById('eventEndTime').value;
+    const startTime = isPause ? null : document.getElementById('eventStartTime').value;
+    const endTime = isPause ? null : document.getElementById('eventEndTime').value;
     const notes = document.getElementById('eventNotes').value.trim();
 
-    if (!title || !startDate || !startTime || !endTime) {
-      this.showToast('Completa el título, la fecha y las horas del evento', 'error');
+    if (!title || !startDate || (!isPause && (!startTime || !endTime))) {
+      this.showToast(isPause
+        ? 'Completa el título y la fecha de inicio de la pausa'
+        : 'Completa el título, la fecha y las horas del evento', 'error');
       return;
     }
     if (!['once', 'weekly', 'yearly'].includes(recurrence)) {
@@ -104,11 +141,15 @@ const App = {
       this.showToast('La fecha final debe ser igual o posterior a la fecha de inicio', 'error');
       return;
     }
+    if (isPause && !endDate) {
+      this.showToast('Selecciona la fecha de fin de la pausa', 'error');
+      return;
+    }
     if (recurrence === 'weekly' && (!Number.isInteger(selectedWeekday) || selectedWeekday < 0 || selectedWeekday > 6)) {
       this.showToast('Selecciona un día de la semana válido', 'error');
       return;
     }
-    if (SmartScheduler.timeToMinutes(endTime) <= SmartScheduler.timeToMinutes(startTime)) {
+    if (!isPause && SmartScheduler.timeToMinutes(endTime) <= SmartScheduler.timeToMinutes(startTime)) {
       this.showToast('La hora de fin debe ser posterior a la hora de inicio', 'error');
       return;
     }
@@ -126,6 +167,7 @@ const App = {
       day: days[recurrence === 'weekly' ? selectedWeekday : date.getDay()],
       startTime,
       endTime,
+      allDay: isPause,
       notes,
       type: 'event',
       createdBy: this.state.activeSharedCalendar ? SupabaseService.currentUser?.id : null,
@@ -925,6 +967,7 @@ const App = {
       eventForm.addEventListener('submit', (e) => this.handleEventFormSubmit(e));
     }
     const eventDate = document.getElementById('eventDate');
+    const eventKind = document.getElementById('eventKind');
     const eventRecurrence = document.getElementById('eventRecurrence');
     const eventWeekday = document.getElementById('eventWeekday');
     if (eventDate && eventWeekday) {
@@ -940,6 +983,9 @@ const App = {
     }
     if (eventRecurrence) {
       eventRecurrence.addEventListener('change', () => this.updateEventWeekdayVisibility());
+    }
+    if (eventKind) {
+      eventKind.addEventListener('change', () => this.updateEventKindVisibility());
     }
     const eventRecurrenceEndMode = document.getElementById('eventRecurrenceEndMode');
     if (eventRecurrenceEndMode) {
@@ -1489,6 +1535,12 @@ const App = {
       const day = days[date.getDay()];
       this.state.calendarEvents.forEach(event => {
         if (!event.startDate || dateKey < event.startDate) return;
+        if (event.allDay) {
+          if (event.endDate && dateKey <= event.endDate) {
+            occurrences.push({ ...event, day, date: dateKey });
+          }
+          return;
+        }
         const occurs = event.recurrence === 'once'
           ? dateKey === event.startDate
           : event.recurrence === 'weekly'
@@ -1570,13 +1622,19 @@ const App = {
     const notesWrap = document.getElementById('detailBlockNotesWrap');
 
     if (titleEl) titleEl.textContent = block.title;
-    if (dayEl) dayEl.textContent = block.day;
-    if (timeEl) timeEl.textContent = `${block.startTime} - ${block.endTime}`;
+    if (dayEl) dayEl.textContent = block.allDay && block.endDate
+      ? `${block.startDate} – ${block.endDate}`
+      : block.day;
+    if (timeEl) timeEl.textContent = block.allDay
+      ? 'Todo el día'
+      : `${block.startTime} - ${block.endTime}`;
 
     const typeLabels = {
       base: '🏢 Horario Base (Excel)',
       event: `📅 Evento del horario base · ${
-        block.recurrence === 'weekly'
+        block.allDay
+          ? 'pausa / vacaciones'
+          : block.recurrence === 'weekly'
           ? 'semanal'
           : block.recurrence === 'yearly'
             ? 'anual'

@@ -840,6 +840,14 @@
             <input type="text" id="eventTitle" class="form-input" maxlength="160" placeholder="Ej: Reunión de equipo" required>
           </div>
 
+          <div class="form-group">
+            <label class="form-label" for="eventKind">Tipo</label>
+            <select id="eventKind" class="form-select">
+              <option value="event">Evento con horario</option>
+              <option value="pause">Pausa / vacaciones (varios días)</option>
+            </select>
+          </div>
+
           <div class="form-row">
             <div class="form-group">
               <label class="form-label" for="eventStartPreset">Cuándo empieza</label>
@@ -855,7 +863,7 @@
             </div>
           </div>
 
-          <div class="form-row">
+          <div class="form-row" id="eventRecurrenceGroup">
             <div class="form-group">
               <label class="form-label" for="eventRecurrence">Repetir cada</label>
               <select id="eventRecurrence" class="form-select">
@@ -874,9 +882,9 @@
           </div>
 
           <div class="form-group" id="eventEndDateGroup" hidden>
-            <label class="form-label" for="eventEndDate">Repetir hasta *</label>
+            <label class="form-label" id="eventEndDateLabel" for="eventEndDate">Repetir hasta *</label>
             <input type="date" id="eventEndDate" class="form-input">
-            <p class="form-help-text">La última repetición se incluirá en esta fecha.</p>
+            <p class="form-help-text" id="eventEndDateHelp">La última repetición se incluirá en esta fecha.</p>
           </div>
 
           <div class="form-group" id="eventWeekdayGroup" hidden>
@@ -893,7 +901,7 @@
             <p class="form-help-text">Se repetirá ese día cada semana, a la misma hora, desde la fecha de inicio.</p>
           </div>
 
-          <div class="form-row">
+          <div class="form-row" id="eventTimeRow">
             <div class="form-group">
               <label class="form-label" for="eventStartTime">Hora de inicio *</label>
               <input type="time" id="eventStartTime" class="form-input" value="09:00" required>

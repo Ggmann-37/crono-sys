@@ -74,6 +74,10 @@ const SmartScheduler = {
 
     existingBlocks.forEach(b => {
       if (map[b.day]) {
+        if (b.allDay) {
+          map[b.day].push({ start: 0, end: 1440, title: b.title, type: b.type });
+          return;
+        }
         const start = this.timeToMinutes(b.startTime);
         let end = this.timeToMinutes(b.endTime);
         // Manejar medianoche

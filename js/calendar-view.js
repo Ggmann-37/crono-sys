@@ -138,6 +138,10 @@ const CalendarView = {
       date.setDate(date.getDate() + dayIndex);
       const dateKey = this.formatDate(date);
       const isToday = dateKey === todayDate;
+      const allDayEvents = this.currentBlocks.filter(block =>
+        block.allDay && block.startDate && block.endDate
+        && dateKey >= block.startDate && dateKey <= block.endDate
+      );
       html += `
         <div class="day-column-header ${isToday ? 'is-today' : ''}" data-day="${day}" data-date="${dateKey}">
           <span class="day-name">${this.dayLabels[day]}</span>
@@ -145,6 +149,11 @@ const CalendarView = {
           <span class="day-badge ${isToday ? 'badge-today' : ''}">
             ${isToday ? 'Hoy' : ''}
           </span>
+          ${allDayEvents.map(block => `
+            <button type="button" class="calendar-all-day-chip" data-id="${block.id}" title="${window.App?.escapeHtml(block.title) || ''}">
+              Todo el día · ${window.App?.escapeHtml(block.title) || ''}
+            </button>
+          `).join('')}
         </div>
       `;
     });
@@ -206,6 +215,7 @@ const CalendarView = {
 
       // Filtrar y renderizar bloques de este día
       const dayBlocks = this.currentBlocks.filter(b => {
+        if (b.allDay) return false;
         if (b.recurrence) {
           if (!b.startDate || dateKey < b.startDate) return false;
           if (b.recurrence === 'once') return dateKey === b.startDate;
@@ -344,6 +354,17 @@ const CalendarView = {
   attachEvents() {
     // Clic en bloque para ver detalle
     this.container.querySelectorAll('.calendar-event-card').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const blockId = el.getAttribute('data-id');
+        const block = this.currentBlocks.find(b => b.id === blockId);
+        if (block && window.App && typeof window.App.showBlockDetailModal === 'function') {
+          window.App.showBlockDetailModal(block);
+        }
+      });
+    });
+
+    this.container.querySelectorAll('.calendar-all-day-chip').forEach(el => {
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         const blockId = el.getAttribute('data-id');

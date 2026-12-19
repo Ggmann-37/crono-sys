@@ -239,15 +239,25 @@ create table if not exists public.calendar_events (
     title text not null,
     start_date date not null,
     end_date date,
+    all_day boolean not null default false,
     recurrence text not null default 'once' check (recurrence in ('once', 'weekly', 'yearly')),
     day_of_week smallint check (day_of_week between 0 and 6),
-    start_time time not null,
-    end_time time not null,
+    start_time time,
+    end_time time,
     notes text,
     created_at timestamptz default now() not null,
     check (num_nonnulls(user_id, calendar_id) = 1),
     check (end_date is null or end_date >= start_date),
-    check (end_time > start_time)
+    check (
+        (all_day and start_time is null and end_time is null)
+        or (
+            not all_day
+            and start_time is not null
+            and end_time is not null
+            and end_time > start_time
+        )
+    ),
+    check (not all_day or (recurrence = 'once' and end_date is not null))
 );
 
 create index if not exists idx_shared_calendars_owner on public.shared_calendars(owner_id);

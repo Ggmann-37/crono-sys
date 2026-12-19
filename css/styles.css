@@ -672,6 +672,27 @@ body {
   font-weight: 700;
 }
 
+.calendar-all-day-chip {
+  max-width: 100%;
+  padding: 3px 6px;
+  border: 1px solid #c4b5fd;
+  border-radius: 5px;
+  background: #ede9fe;
+  color: #5b21b6;
+  font: inherit;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.calendar-all-day-chip:hover {
+  background: #ddd6fe;
+}
+
 .badge-today {
   background: var(--primary-600);
   color: #fff;
