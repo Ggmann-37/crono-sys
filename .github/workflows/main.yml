@@ -1,0 +1,2 @@
+- name: WinGet Releaser
+  uses: vedantmgoyal9/winget-releaser@v2
