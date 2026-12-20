@@ -218,6 +218,7 @@ const CalendarView = {
         if (b.allDay) return false;
         if (b.recurrence) {
           if (!b.startDate || dateKey < b.startDate) return false;
+          if ((b.excludedDates || []).includes(dateKey)) return false;
           if (b.recurrence === 'once') return dateKey === b.startDate;
           if (b.recurrence === 'weekly') return b.day === day;
           if (b.recurrence === 'yearly') return dateKey.slice(5) === b.startDate.slice(5);
@@ -226,7 +227,7 @@ const CalendarView = {
         return b.day === day && (!b.date || b.date === dateKey);
       });
       dayBlocks.forEach(b => {
-        html += this.renderEventBlock(b);
+        html += this.renderEventBlock({ ...b, occurrenceDate: dateKey });
       });
 
       // Indicador de hora actual si es hoy
@@ -334,6 +335,7 @@ const CalendarView = {
            data-time="${block.startTime} - ${block.endTime}"
            data-type="${block.type}"
            data-day="${block.day}"
+           data-occurrence-date="${block.occurrenceDate || ''}"
            tabindex="0">
         <div class="event-card-content">
           <div class="event-card-header">
@@ -359,7 +361,10 @@ const CalendarView = {
         const blockId = el.getAttribute('data-id');
         const block = this.currentBlocks.find(b => b.id === blockId);
         if (block && window.App && typeof window.App.showBlockDetailModal === 'function') {
-          window.App.showBlockDetailModal(block);
+          window.App.showBlockDetailModal({
+            ...block,
+            occurrenceDate: el.getAttribute('data-occurrence-date') || null
+          });
         }
       });
     });

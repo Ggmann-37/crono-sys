@@ -954,6 +954,21 @@
           <div id="detailBlockNotesWrap" style="background: var(--bg-subtle); padding: 0.75rem; border-radius: var(--radius-sm); font-size: 0.85rem;">
             <span id="detailBlockNotes"></span>
           </div>
+
+          <div id="eventOccurrencePauseGroup" hidden>
+            <div style="font-size: 0.9rem; font-weight: 700;">Pausas de este evento</div>
+            <p class="form-help-text">Añade una fecha para omitir solo esa repetición; las demás semanas seguirán igual.</p>
+            <form id="eventOccurrencePauseForm" class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="eventOccurrencePauseDate">Fecha de la pausa</label>
+                <input type="date" id="eventOccurrencePauseDate" class="form-input" required>
+              </div>
+              <div class="form-group" style="align-self: end;">
+                <button type="submit" class="btn btn-secondary">Añadir pausa</button>
+              </div>
+            </form>
+            <div id="eventOccurrencePauseList" class="form-help-text"></div>
+          </div>
         </div>
       </div>
       <div class="modal-footer">

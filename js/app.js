@@ -966,6 +966,23 @@ const App = {
     if (eventForm) {
       eventForm.addEventListener('submit', (e) => this.handleEventFormSubmit(e));
     }
+    const eventOccurrencePauseForm = document.getElementById('eventOccurrencePauseForm');
+    if (eventOccurrencePauseForm) {
+      eventOccurrencePauseForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.updateEventOccurrencePause(
+          document.getElementById('eventOccurrencePauseDate').value,
+          true
+        );
+      });
+    }
+    const eventOccurrencePauseList = document.getElementById('eventOccurrencePauseList');
+    if (eventOccurrencePauseList) {
+      eventOccurrencePauseList.addEventListener('click', (e) => {
+        const button = e.target.closest('[data-remove-event-pause]');
+        if (button) this.updateEventOccurrencePause(button.dataset.removeEventPause, false);
+      });
+    }
     const eventDate = document.getElementById('eventDate');
     const eventKind = document.getElementById('eventKind');
     const eventRecurrence = document.getElementById('eventRecurrence');
@@ -1620,11 +1637,22 @@ const App = {
     const typeEl = document.getElementById('detailBlockType');
     const notesEl = document.getElementById('detailBlockNotes');
     const notesWrap = document.getElementById('detailBlockNotesWrap');
+    const occurrenceDateParts = block.occurrenceDate?.split('-').map(Number);
+    const occurrenceDate = occurrenceDateParts
+      ? new Date(occurrenceDateParts[0], occurrenceDateParts[1] - 1, occurrenceDateParts[2])
+      : null;
 
     if (titleEl) titleEl.textContent = block.title;
     if (dayEl) dayEl.textContent = block.allDay && block.endDate
       ? `${block.startDate} – ${block.endDate}`
-      : block.day;
+      : block.occurrenceDate
+        ? new Intl.DateTimeFormat('es-ES', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        }).format(occurrenceDate)
+        : block.day;
     if (timeEl) timeEl.textContent = block.allDay
       ? 'Todo el día'
       : `${block.startTime} - ${block.endTime}`;
@@ -1656,7 +1684,110 @@ const App = {
       }
     }
 
+    const pauseGroup = document.getElementById('eventOccurrencePauseGroup');
+    if (pauseGroup) {
+      const canPauseOccurrence = block.type === 'event'
+        && !block.allDay
+        && ['weekly', 'yearly'].includes(block.recurrence);
+      pauseGroup.hidden = !canPauseOccurrence;
+      if (canPauseOccurrence) {
+        const dateInput = document.getElementById('eventOccurrencePauseDate');
+        if (dateInput) {
+          dateInput.value = block.occurrenceDate || '';
+          dateInput.min = block.startDate || '';
+          dateInput.max = block.endDate || '';
+        }
+        this.renderEventOccurrencePauses(block);
+      }
+    }
+
     this.openModal('blockDetailModal');
+  },
+
+  renderEventOccurrencePauses(event) {
+    const list = document.getElementById('eventOccurrencePauseList');
+    if (!list) return;
+    const dates = [...(event.excludedDates || [])].sort();
+    if (dates.length === 0) {
+      list.textContent = 'Todavía no hay pausas para este evento.';
+      return;
+    }
+    list.innerHTML = dates.map(date => `
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.5rem;">
+        <span>${this.escapeHtml(date)}</span>
+        <button type="button" class="btn btn-secondary" data-remove-event-pause="${this.escapeHtml(date)}">Quitar pausa</button>
+      </div>
+    `).join('');
+  },
+
+  async updateEventOccurrencePause(date, paused) {
+    const selectedBlock = this.state.selectedBlock;
+    if (!selectedBlock || selectedBlock.type !== 'event') return;
+
+    const event = this.state.calendarEvents.find(item => item.id === selectedBlock.id);
+    if (!event) {
+      this.showToast('No se encontró el evento que quieres actualizar', 'error');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      this.showToast('Selecciona una fecha válida para la pausa', 'error');
+      return;
+    }
+    if (paused) {
+      const [year, month, dayOfMonth] = date.split('-').map(Number);
+      const selectedDate = new Date(year, month - 1, dayOfMonth);
+      if (
+        selectedDate.getFullYear() !== year
+        || selectedDate.getMonth() !== month - 1
+        || selectedDate.getDate() !== dayOfMonth
+      ) {
+        this.showToast('Selecciona una fecha válida para la pausa', 'error');
+        return;
+      }
+      const isOccurrence = event.recurrence === 'weekly'
+        ? selectedDate.getDay() === event.dayOfWeek
+        : event.recurrence === 'yearly'
+          ? date.slice(5) === event.startDate.slice(5)
+          : false;
+      if (
+        !isOccurrence
+        || date < event.startDate
+        || (event.endDate && date > event.endDate)
+      ) {
+        this.showToast('La fecha debe coincidir con una repetición de este evento', 'error');
+        return;
+      }
+    }
+
+    const excludedDates = new Set(event.excludedDates || []);
+    if (paused) excludedDates.add(date);
+    else excludedDates.delete(date);
+    const nextDates = [...excludedDates].sort();
+
+    try {
+      if (!this.state.isPreviewMode) {
+        await SupabaseService.updateCalendarEventExcludedDates(
+          event.id,
+          nextDates,
+          this.state.activeSharedCalendar?.id || null
+        );
+      }
+      this.state.calendarEvents = this.state.calendarEvents.map(item =>
+        item.id === event.id ? { ...item, excludedDates: nextDates } : item
+      );
+      const updatedEvent = this.state.calendarEvents.find(item => item.id === event.id);
+      this.state.selectedBlock = {
+        ...selectedBlock,
+        ...updatedEvent,
+        occurrenceDate: selectedBlock.occurrenceDate
+      };
+      this.renderEventOccurrencePauses(this.state.selectedBlock);
+      this.updateCalendar();
+      this.showToast(paused ? 'Pausa añadida a esta fecha' : 'Pausa quitada', 'success');
+    } catch (error) {
+      console.error('No se pudo actualizar la pausa del evento:', error);
+      this.showToast(`No se pudo actualizar la pausa: ${error.message}`, 'error');
+    }
   },
 
   async deleteSelectedBlock() {

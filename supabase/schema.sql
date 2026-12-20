@@ -245,6 +245,7 @@ create table if not exists public.calendar_events (
     start_time time,
     end_time time,
     notes text,
+    excluded_dates date[] not null default '{}',
     created_at timestamptz default now() not null,
     check (num_nonnulls(user_id, calendar_id) = 1),
     check (end_date is null or end_date >= start_date),

@@ -434,6 +434,7 @@ const SupabaseService = {
       startTime: row.start_time ? row.start_time.substring(0, 5) : null,
       endTime: row.end_time ? row.end_time.substring(0, 5) : null,
       allDay: Boolean(row.all_day),
+      excludedDates: row.excluded_dates || [],
       notes: row.notes,
       type: 'event',
       createdBy: row.created_by || null,
@@ -510,6 +511,29 @@ const SupabaseService = {
       ? query.eq('calendar_id', calendarId)
       : query.eq('user_id', this.currentUser.id);
     const { error } = await query;
+    if (error) throw error;
+    return { success: true, isLocal: false };
+  },
+
+  async updateCalendarEventExcludedDates(eventId, excludedDates, calendarId = null) {
+    if (!this.currentUser || !this.client) {
+      if (calendarId) throw new Error('Debes iniciar sesión para editar un calendario compartido');
+      const events = this.getLocalCalendarEvents();
+      const event = events.find(item => item.id === eventId);
+      if (!event) throw new Error('No se encontró el evento');
+      event.excludedDates = excludedDates;
+      localStorage.setItem('cronosys_calendar_events', JSON.stringify(events));
+      return { success: true, isLocal: true };
+    }
+
+    let query = this.client
+      .from('calendar_events')
+      .update({ excluded_dates: excludedDates })
+      .eq('id', eventId);
+    query = calendarId
+      ? query.eq('calendar_id', calendarId)
+      : query.eq('user_id', this.currentUser.id);
+    const { error } = await query.select('id').single();
     if (error) throw error;
     return { success: true, isLocal: false };
   },
